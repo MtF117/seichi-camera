@@ -800,6 +800,36 @@
   /* sort mode: three options share one seg row in the settings sheet */
   #sortSeg button{font-size:13px;padding:8px 2px;white-space:nowrap}
   @media (max-width:360px){ #sortSeg button{font-size:12px} }
+
+  /* ===== true-landscape safe areas: insets widen the columns =====
+     In standalone / Safari landscape the Dynamic Island side inset is
+     ~59px. The list and rail columns used to keep their portrait-host
+     widths and absorb that inset as padding, crushing their content
+     (empty-state text one character per line under the island, shutter
+     overflowing its column onto the lens pills, iOSカメラ button text
+     vertical). Now each side column is content width + its inset, so
+     the content keeps the size it has in the host's rotated stage
+     (where the side insets are 0 and nothing changes). */
+  #camView.is-landscape .cam-main{
+    grid-template-columns:
+      minmax(0,calc(min(12.6%,96px) + var(--sa-l)))
+      minmax(0,1fr)
+      minmax(104px,calc(min(17%,140px) + var(--sa-r)))}
+  #camView.is-landscape .strip-empty{
+    padding:10px 2px;font-size:12px;line-height:1.6;
+    word-break:normal;overflow-wrap:break-word}
+  #camView.is-landscape #nativeCamBtn{white-space:normal;word-break:keep-all}
+  /* outside the Muse host there is no host tab bar: bottom clearance in
+     true landscape is the home-indicator inset only, never the shell's
+     --bottom-padding, so no dead band shrinks the stage */
+  body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #shutterArea,
+  body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #stripWrap{
+    padding-bottom:calc(8px + var(--sa-b))}
+  body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #toolBar{
+    margin-bottom:calc(8px + var(--sa-b))}
+  /* rotate toggle while the device itself is landscape: manual rotation
+     is not applied, so the button reads as inactive, not ON */
+  #rotateBtn:disabled{opacity:.55;cursor:default;transform:none}
 </style>
 </head>
 <body>
@@ -1017,7 +1047,7 @@
         <button type="button" data-filter="all">すべて</button>
         <button type="button" data-filter="unshot">未撮影のみ</button>
       </div>
-      <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面から開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。</p>
+      <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
       <p class="note warnbox" style="margin-top:14px">撮った写真はこのページを開いている間だけ保持されるよ。閉じたり再読み込みしたりする前に、必ず「書き出し」からZIPや共有で保存してね。
       画像はこの端末の中だけで扱い、どこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
@@ -1109,13 +1139,17 @@
 var $=function(id){return document.getElementById(id)};
 
 /* ---------- settings (only settings persist; never images) ---------- */
-/* rotate: manual 横画面 for the Muse host / browser tab (default ON,
-   the host keeps the page portrait). rotateStandalone: the same choice
-   for home-screen (standalone PWA) launches, kept separate and default
-   OFF (null = never toggled there) so a saved host setting can never
-   force CSS rotation on a standalone first launch — there the phone
-   really rotates, and the layout must follow the device. */
-var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く"};
+/* Manual 横画面 (CSS rotation) is remembered separately per launch
+   mode, because only one of them needs it:
+   - rotate: inside the Muse host (default ON — the host keeps the page
+     portrait, so the UI is rotated to read landscape).
+   - rotateStandalone: home-screen (standalone PWA) launches.
+   - rotateBrowser: a plain browser tab (e.g. GitHub Pages in Safari).
+   The last two default OFF (null = never toggled there): the phone
+   really rotates there, so the layout must follow the device, and a
+   saved host setting can never force pseudo-landscape on a GitHub /
+   home-screen first launch. */
+var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く"};
 var settingsMigrated=false;
 try{
   var saved=JSON.parse(localStorage.getItem("seichi-cam-settings")||"{}");
@@ -1128,6 +1162,8 @@ try{
 settings.rotate=settings.rotate?1:0;
 if(settings.rotateStandalone!==0&&settings.rotateStandalone!==1)
   settings.rotateStandalone=null;
+if(settings.rotateBrowser!==0&&settings.rotateBrowser!==1)
+  settings.rotateBrowser=null;
 /* sortMode: "episode" (話数・時刻順, default) / "import" (読み込んだ順) /
    "name" (ファイル名順, natural). Anything else falls back to episode. */
 if(["episode","import","name"].indexOf(settings.sortMode)<0)
@@ -1135,10 +1171,16 @@ if(["episode","import","name"].indexOf(settings.sortMode)<0)
 function saveSettings(){ try{localStorage.setItem("seichi-cam-settings",JSON.stringify(settings))}catch(e){} }
 if(settingsMigrated) saveSettings();
 
-/* ---------- PWA standalone detection ----------
-   Home-screen launch (GitHub Pages PWA): iOS reports
-   navigator.standalone, other browsers match display-mode: standalone.
-   Inside the Muse host and in a normal browser tab both are false. */
+/* ---------- launch mode ----------
+   "standalone": home-screen launch (GitHub Pages PWA). iOS reports
+     navigator.standalone; other browsers match display-mode: standalone.
+   "host": inside the Muse shell — the page runs in its iframe and/or
+     the shell injects --bottom-padding for its tab bar. Only here does
+     the viewport stay portrait while the phone is sideways.
+   "browser": a plain top-level tab (GitHub Pages in Safari). Even if
+     standalone detection ever misses on iOS, this mode still defaults
+     manual rotation OFF, so the layout follows the real device. */
+/* LAUNCH-MODE-START */
 function isStandalone(){
   try{
     if(window.navigator&&window.navigator.standalone) return true;
@@ -1147,17 +1189,39 @@ function isStandalone(){
   }catch(e){}
   return false;
 }
-/* The manual-rotate choice that applies to THIS launch mode. Standalone
-   defaults OFF until the user toggles 横画面 while standalone; the host
-   choice (settings.rotate, default ON) is untouched by that. */
+function inHostShell(){
+  try{ if(window.self!==window.top) return true; }catch(e){ return true; }
+  try{
+    var els=[document.documentElement,document.body];
+    for(var i=0;i<els.length;i++){
+      if(!els[i]) continue;
+      var v=getComputedStyle(els[i]).getPropertyValue("--bottom-padding");
+      if(v&&v.trim()&&v.trim()!=="0px"&&v.trim()!=="0") return true;
+    }
+  }catch(e){}
+  return false;
+}
+function launchMode(){
+  if(isStandalone()) return "standalone";
+  if(inHostShell()) return "host";
+  return "browser";
+}
+/* The manual-rotate choice that applies to THIS launch mode. Only the
+   host defaults ON; standalone and browser default OFF until the user
+   toggles 横画面 in that mode, and each mode's choice is kept separate. */
 function rotateSetting(){
-  if(isStandalone()) return settings.rotateStandalone===1?1:0;
+  var mode=launchMode();
+  if(mode==="standalone") return settings.rotateStandalone===1?1:0;
+  if(mode==="browser") return settings.rotateBrowser===1?1:0;
   return settings.rotate===1?1:0;
 }
 function setRotateSetting(v){
-  if(isStandalone()) settings.rotateStandalone=v?1:0;
+  var mode=launchMode();
+  if(mode==="standalone") settings.rotateStandalone=v?1:0;
+  else if(mode==="browser") settings.rotateBrowser=v?1:0;
   else settings.rotate=v?1:0;
 }
+/* LAUNCH-MODE-END */
 
 /* ---------- state ---------- */
 var refs=[];            // {id,seq,file,url,name,parsed,shots:[],done,edgeUrl}
@@ -2181,21 +2245,28 @@ function updateVideoRotation(){
    screen — so never size the rotated stage from viewport units. Take the
    smallest of inner / root-client / visualViewport (when not pinch-zoomed)
    so the stage always fits the band actually on screen. */
-/* Bottom clearance the host reserves (tab bar / home indicator): the
-   shell's --bottom-padding or the safe-area inset, whichever is larger.
-   In manual-rotate mode the UI's right edge lies along the phone's
-   physical bottom, so this much of the container height is not usable
-   stage width — the rotate/fullscreen buttons used to end under the bar. */
+/* Bottom clearance along the phone's physical bottom edge. In the Muse
+   host that is its tab bar (the shell's --bottom-padding) or the
+   home-indicator inset, whichever is larger. In a browser tab /
+   standalone there is no host bar, so only the home-indicator inset
+   counts — no dead band is subtracted from a full-screen page. In
+   manual-rotate mode the UI's right edge lies along that physical
+   bottom, so this much of the container height is not usable stage
+   width — the rotate/fullscreen buttons used to end under the bar. */
 function bottomClearance(){
-  var v=0;
+  var v=0, host=launchMode()==="host";
   try{
-    [document.documentElement,document.body].forEach(function(el){
-      if(!el) return;
-      var n=parseFloat(getComputedStyle(el).getPropertyValue("--bottom-padding"));
-      if(n>v) v=n;
-    });
+    if(host){
+      [document.documentElement,document.body].forEach(function(el){
+        if(!el) return;
+        var n=parseFloat(getComputedStyle(el).getPropertyValue("--bottom-padding"));
+        if(n>v) v=n;
+      });
+    }
     var probe=document.createElement("div");
-    probe.style.cssText="position:fixed;left:0;bottom:0;width:1px;visibility:hidden;pointer-events:none;height:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))";
+    probe.style.cssText="position:fixed;left:0;bottom:0;width:1px;visibility:hidden;pointer-events:none;height:"+
+      (host?"max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))"
+           :"env(safe-area-inset-bottom,0px)");
     document.body.appendChild(probe);
     v=Math.max(v,probe.offsetHeight||0);
     probe.remove();
@@ -2226,8 +2297,11 @@ function effectiveRotate(){
 }
 function syncLayout(){
   var box=containerBox();
-  var rot=(!viewportIsLandscape()&&rotateSetting()===1)?1:0;
-  var landscape=box.w>box.h||rot!==0;
+  var trueLandscape=box.w>box.h;
+  /* manual CSS rotation: portrait viewport + this mode's setting ON.
+     A landscape viewport never rotates the stage, whatever is saved. */
+  var rot=(!trueLandscape&&rotateSetting()===1)?1:0;
+  var landscape=trueLandscape||rot!==0;
   [$("camView"),$("review")].forEach(function(el){
     el.classList.toggle("is-landscape",landscape);
     el.classList.toggle("rot-cw",rot===1);
@@ -2239,24 +2313,59 @@ function syncLayout(){
       el.style.height=box.w+"px";
       el.style.top="calc(50% - "+(box.bottom/2)+"px)";
     }else{
+      /* unrotated stage fills the whole visible viewport (inset:0);
+         clear every inline size/offset a rotated stage may have left */
       el.style.width="";
       el.style.height="";
       el.style.top="";
+      el.style.left="";
+      el.style.right="";
+      el.style.bottom="";
     }
   });
   document.body.classList.toggle("ui-rot",rot===1);
-  document.body.classList.toggle("pwa-standalone",isStandalone());
+  var mode=launchMode();
+  document.body.classList.toggle("pwa-standalone",mode==="standalone");
+  document.body.classList.toggle("mode-host",mode==="host");
+  document.body.classList.toggle("mode-standalone",mode==="standalone");
+  document.body.classList.toggle("mode-browser",mode==="browser");
   updateVideoRotation();
   updateEmptyState();
   var rb=$("rotateBtn");
-  rb.textContent=rotateSetting()===1?"横画面 ON":"横画面 OFF";
-  rb.classList.toggle("on",rotateSetting()!==0);
+  if(trueLandscape){
+    /* the device itself is landscape: manual rotation is not applied,
+       so never show it as ON here */
+    rb.textContent="横画面中";
+    rb.classList.remove("on");
+    rb.disabled=true;
+    rb.title="端末が横向きなので、手動回転は使っていないよ";
+  }else{
+    rb.textContent=rotateSetting()===1?"横画面 ON":"横画面 OFF";
+    rb.classList.toggle("on",rotateSetting()!==0);
+    rb.disabled=false;
+    rb.title="画面が縦のままなら、表示を90度回して横画面にするよ。もう一度押すとOFF";
+  }
   updateDiagnostics();
 }
 window.addEventListener("resize",syncLayout);
 window.addEventListener("orientationchange",function(){
   syncLayout(); setTimeout(syncLayout,60); setTimeout(syncLayout,300);
 });
+/* iOS standalone can swap the viewport without a prompt resize, and the
+   first resize after rotating may still report the old box: listen to
+   every orientation signal and re-sync after the swap settles, so the
+   first rotation to landscape already fills the screen, no reload. */
+try{
+  var omq=window.matchMedia("(orientation: landscape)");
+  var onOrient=function(){
+    syncLayout(); setTimeout(syncLayout,60); setTimeout(syncLayout,300);
+  };
+  if(omq.addEventListener) omq.addEventListener("change",onOrient);
+  else if(omq.addListener) omq.addListener(onOrient);
+  if(screen.orientation&&screen.orientation.addEventListener)
+    screen.orientation.addEventListener("change",onOrient);
+}catch(e){}
+window.addEventListener("pageshow",function(){ syncLayout(); });
 if(window.visualViewport){
   window.visualViewport.addEventListener("resize",syncLayout);
   window.visualViewport.addEventListener("scroll",syncLayout);
@@ -2276,14 +2385,15 @@ if(typeof ResizeObserver!=="undefined"){
   if(document.body) stageRO.observe(document.body);
 }
 $("rotateBtn").addEventListener("click",function(){
-  /* toggles only this launch mode's setting: standalone and the Muse
-     host keep separate 横画面 choices */
+  /* toggles only this launch mode's setting: host / standalone /
+     browser keep separate 横画面 choices (disabled in true landscape) */
+  if(viewportIsLandscape()) return;
   setRotateSetting(rotateSetting()===1?0:1);
   saveSettings(); syncLayout();
   if(rotateSetting()===0)
-    toast(isStandalone()
-      ?"横画面表示をOFFにしたよ。端末の向きに合わせて切り替わるよ"
-      :"横画面表示をOFFにしたよ");
+    toast(launchMode()==="host"
+      ?"横画面表示をOFFにしたよ"
+      :"横画面表示をOFFにしたよ。端末の向きに合わせて切り替わるよ");
   else if(viewportIsLandscape())
     toast("横画面の設定を保存したよ。画面が縦向きのときに効くよ");
   else
@@ -2971,12 +3081,15 @@ function buildDiagnostics(){
       " pointerEvents="+getComputedStyle(a).pointerEvents);
   })();
   lines.push("画面: viewport "+window.innerWidth+"×"+window.innerHeight+
-    " 起動形態="+(isStandalone()?"ホーム画面(standalone)":"ブラウザ／Muse内")+
+    " 起動形態="+({standalone:"ホーム画面(standalone)",host:"Muse内(host)",
+      browser:"ブラウザ(browser)"}[launchMode()])+
     " 横画面レイアウト="+(viewportIsLandscape()||effectiveRotate()!==0?"ON":"OFF")+
     " 手動回転設定="+(rotateSetting()===1?"ON":"OFF")+
-    " (通常="+(settings.rotate===1?"ON":"OFF")+
+    " (host="+(settings.rotate===1?"ON":"OFF")+
     " standalone="+(settings.rotateStandalone===null?"未設定(初期OFF)":
-      settings.rotateStandalone===1?"ON":"OFF")+")"+
+      settings.rotateStandalone===1?"ON":"OFF")+
+    " browser="+(settings.rotateBrowser===null?"未設定(初期OFF)":
+      settings.rotateBrowser===1?"ON":"OFF")+")"+
     " screen.orientation="+((screen.orientation&&screen.orientation.type)||"?")+
     " angle="+((screen.orientation&&screen.orientation.angle)!==undefined?screen.orientation.angle:"?")+
     " 全画面="+(document.fullscreenElement?"ON":"OFF"));
