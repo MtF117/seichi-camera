@@ -915,6 +915,63 @@
      フォルダ/ZIP lives in the settings sheet (same id/behaviour) */
   #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
+
+  /* ===== MEGA sheet: wide folder tree =====
+     The generic landscape side sheet caps at 360px, which squeezed
+     folder names into a narrow column. The MEGA sheet (link paste,
+     saved links and the folder tree alike, so it doesn't jump width
+     between steps) now takes most of the stage width in landscape —
+     a % of #camView, not vw, so the host's manually-rotated stage
+     gets the same proportion. Portrait already spans the full width
+     (left/right 0); restated so the tree always gets all of it.
+     Tree rows span the full sheet width: folder name on the left
+     (wrapping when long), image counts pinned to the right edge and
+     never squeezed. */
+  #camView.is-landscape #megaSheet{width:min(92%,900px)}
+  #camView:not(.is-landscape) #megaSheet{left:0;right:0;width:auto}
+  #megaTree{width:100%}
+  .mega-tree-row{width:100%}
+  .mega-tree-toggle{flex-basis:36px}
+  .mega-tree-text{display:flex;align-items:baseline;gap:10px}
+  .mega-tree-name{flex:1 1 auto;min-width:0;white-space:normal;
+    overflow-wrap:anywhere;line-height:1.35}
+  .mega-tree-count{flex:0 0 auto;margin-top:0;text-align:right;
+    white-space:nowrap}
+
+  /* ===== MEGA background download badge =====
+     Picking a folder closes the sheet and downloads in the background
+     while the camera stays usable. Progress lives in this small badge
+     in the top bar (next to the MEGAリンク button, which reopens the
+     sheet for details / cancel) — never a floating overlay, so no
+     tool button is ever covered. The title/filename column shrinks
+     instead; every top-bar button keeps its size. */
+  #megaBgBadge{flex:0 0 auto;white-space:nowrap;
+    border-color:var(--accent);color:var(--accent);background:#12242c}
+  #megaBgBadge.is-done{border-color:#1d4d39;color:var(--good);background:#0f2e22}
+  #megaBgBadge.has-error{border-color:#5b4a24;color:var(--accent2);background:#33240f}
+
+  /* ===== cut label overlaid on the list thumbnail =====
+     The label (01-01 [00:02.1]) sits on the thumbnail's bottom edge
+     instead of in a text line below it, so each list item is just the
+     16:9 image and more cuts fit in the column / row. The thumbnail
+     is its own inline-size container, so the label font scales with
+     the thumbnail width and the whole label stays on one line (with
+     ellipsis as the last resort) at every list size. The done /
+     要確認 mark stays at the top-left and the selected border stays
+     outside the label's inset, so neither is covered. */
+  .strip-thumb{container-type:inline-size}
+  #camView .strip-thumb .slabel,
+  #camView.is-landscape .strip-thumb .slabel{
+    position:absolute;left:2px;right:2px;bottom:2px;z-index:1;
+    display:block;margin:0;padding:2px 3px;pointer-events:none;
+    background:rgba(0,0,0,.62);color:#fff;border-radius:0 0 7px 7px;
+    font-size:10.5px;font-size:clamp(8px,10.5cqw,11.5px);
+    font-weight:700;line-height:1.25;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;text-align:center;
+    text-shadow:0 1px 2px rgba(0,0,0,.9);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .strip-thumb .smark{z-index:2;pointer-events:none}
+  .strip-thumb .sdel{z-index:3}
 </style>
 </head>
 <body>
@@ -923,6 +980,7 @@
   <div class="cam-top">
     <button type="button" class="primary import-direct" id="importFileBtn" title="MEGA／ファイルから画像・ZIPを複数選ぶ">ファイル</button>
     <button type="button" class="import-direct" id="megaOpenBtn" title="MEGAの共有リンクを貼って、フォルダを選んで読み込む">MEGAリンク</button>
+    <span class="badge hidden" id="megaBgBadge" role="status" aria-live="polite"></span>
     <div class="t">
       <div class="l" id="camLabel">カメラのみ</div>
       <div class="f" id="camFname">「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ</div>
@@ -1016,7 +1074,7 @@
       <div class="ctl" style="margin-top:10px">
         <label class="cap" for="lensSelect">レンズ／カメラ</label>
         <select id="lensSelect" style="width:100%"><option value="">背面カメラ（自動）</option></select>
-        <p class="note" style="margin:6px 0 0">使えるレンズは端末とブラウザ次第だよ。プレビューをピンチでズーム、タップでピント、長押しでAE/AFロックを試せるよ。</p>
+        <p class="note" style="margin:6px 0 0">使えるレンズは端末とブラウザ次第だよ。プレビューをピンチでズーム、タップでピント、長押しでAE/AFロック、左右スワイプで前後のカットへ移れるよ。</p>
       </div>
       <div class="row" style="margin-top:12px">
         <button type="button" id="retryCamBtn" class="grow">カメラを起動／再試行</button>
@@ -1149,18 +1207,21 @@
     <div class="sheet-body">
       <div id="megaLinkStep">
         <label class="cap" for="megaLinkInput">MEGA共有リンクで読み込む（試作）</label>
-        <p class="note" style="margin:0 0 8px">MEGAアプリでフォルダの「…」→「リンクを共有」で作ったリンクを貼ると、<b>フォルダの一覧</b>が表示されるよ。読み込みたいフォルダを選んでから画像を読み込むよ（サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
+        <p class="note" style="margin:0 0 8px">MEGAアプリでフォルダの「…」→「リンクを共有」で作ったリンクを貼ると、<b>フォルダの一覧</b>が表示されるよ。読み込むフォルダを選んで「読み込む」を押すと、<b>プレビューに戻って裏でダウンロード</b>するよ（進み具合は上の「MEGA ○/○」に出るよ。サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
         <input type="text" id="megaLinkInput" placeholder="https://mega.nz/folder/…#…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
         <div class="row" style="margin-top:8px">
           <button type="button" class="primary grow" id="megaLinkBtn">フォルダ一覧を表示</button>
           <button type="button" class="warn hidden" id="megaCancelBtn">中止</button>
+        </div>
+        <div id="megaLinkProgressWrap" class="hidden" style="margin-top:10px">
+          <div class="progress"><i id="megaLinkProgressBar"></i></div>
         </div>
         <p class="note mega-status" id="megaStatus" role="status"></p>
         <div id="megaSavedList" style="margin-top:10px"></div>
         <p class="note" style="margin:0 0 12px">共有リンクは、<b>リンクを知っている人なら誰でもそのフォルダを見られる</b>よ。貼ったリンクは再読み込み用に<b>この端末の中だけ</b>に保存されるよ（上のリストから削除できるよ）。</p>
       </div>
       <div id="megaTreeStep" class="hidden">
-        <div class="mega-tree-head"><b id="megaTreeTitle">フォルダ一覧</b><span class="note">読み込むフォルダを選んでね</span></div>
+        <div class="mega-tree-head"><b id="megaTreeTitle">フォルダ一覧</b><span class="note" id="megaTreeHint">読み込むフォルダを選んでね</span></div>
         <div id="megaTree" role="tree" aria-label="MEGAのフォルダ一覧"></div>
         <div id="megaProgressWrap" class="hidden" style="margin-top:10px">
           <div class="progress"><i id="megaProgressBar"></i></div>
@@ -1449,9 +1510,6 @@ function closeSheets(){
   document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("open")});
   $("sheetBackdrop").classList.add("hidden");
   $("panelBtn").setAttribute("aria-expanded","false");
-  /* a finished MEGA folder import defers its camera start until the
-     sheet actually closes (result stays visible in the sheet first) */
-  if(typeof megaAfterSheetClose==="function") megaAfterSheetClose();
 }
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",closeSheets);
@@ -1464,8 +1522,10 @@ $("settingsBtn").addEventListener("click",function(){openSheet("settingsSheet")}
 $("megaOpenBtn").addEventListener("click",function(){
   openSheet("megaSheet");
   if(typeof renderMegaSaved==="function") renderMegaSaved();
-  /* reopen on whichever step was last shown (link paste or folder tree) */
+  /* reopen on whichever step was last shown (link paste or folder tree);
+     a background download (or its result) refreshes progress + cancel */
   if(typeof showMegaStep==="function") showMegaStep(megaStep||"link");
+  if(typeof refreshMegaSheet==="function") refreshMegaSheet();
 });
 function updateEmptyState(){
   /* The camera preview is the default screen, loaded cuts or not:
@@ -1730,9 +1790,11 @@ function fmtClock(d){
 }
 function yieldMain(){ return new Promise(function(r){ setTimeout(r,0); }); }
 function pushRef(blob,name,place){
-  refs.push({id:uid++,seq:nextImportSeq++,file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
+  var ref={id:uid++,seq:nextImportSeq++,file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
     parsed:parseName(name),shots:[],done:false,edgeUrl:null,
-    thumbUrl:null,thumbQueued:false,thumbFailed:false});
+    thumbUrl:null,thumbQueued:false,thumbFailed:false};
+  refs.push(ref);
+  return ref;
 }
 function syncPlaceAfterImport(){
   if(settings.placeManual) return;
@@ -2068,10 +2130,14 @@ dz.addEventListener("drop",function(e){
    this import is used, so a CDN failure can never break the rest of
    the page (and the single-file GitHub Pages export stays one file).
    Flow: paste link -> load folder metadata only -> folder tree ->
-   user picks a folder -> only then images download. Downloads run
-   one file at a time to keep iPhone memory in check,
-   and each blob registers through the same pushRef path as file/ZIP
-   imports, so naming, sorting, places and lazy thumbnails match. */
+   user picks a folder -> the sheet closes at once and images download
+   in the background (one file at a time, to keep iPhone memory in
+   check) while the camera preview stays usable. Each finished blob
+   registers immediately through the same pushRef path as file/ZIP
+   imports, so naming, sorting, places and lazy thumbnails match and
+   cuts appear in the left list progressively. Extra folders picked
+   while a download runs queue behind it. Background means while this
+   page stays open: closing the PWA stops the downloads. */
 /* MEGA-LINK-START */
 function parseMegaLink(raw){
   var text=String(raw||"").trim();
@@ -2184,7 +2250,11 @@ function megaErrorMessage(err){
   return "読み込めなかったよ（"+(msg||"不明なエラー")+"）";
 }
 /* MEGA-LINK-END */
-var megaLibPromise=null, megaBusy=false, megaCancel=false;
+/* megaTreeBusy/megaTreeCancel cover only the metadata (folder list)
+   load; background image downloads are the job queue further below and
+   never set the global `importing` flag, so file imports, thumbnails
+   and shooting all keep working while they run. */
+var megaLibPromise=null, megaTreeBusy=false, megaTreeCancel=false;
 function loadMegajs(){
   if(window.mega&&window.mega.File) return Promise.resolve(window.mega);
   if(megaLibPromise) return megaLibPromise;
@@ -2217,17 +2287,25 @@ function megaStatus(text,reveal){
   linkEl.textContent=text;
   treeEl.textContent=text;
   /* errors and the final summary sit below the button: bring them
-     into view so the result is never hidden under the fold */
-  if(reveal){
+     into view so the result is never hidden under the fold (only
+     while the sheet is actually open — a background finish must not
+     scroll the camera screen) */
+  if(reveal&&$("megaSheet").classList.contains("open")){
     var el=$("megaTreeStep").classList.contains("hidden")?linkEl:treeEl;
     if(el.scrollIntoView) el.scrollIntoView({block:"nearest"});
   }
 }
+/* one progress bar per sheet step, kept in sync so reopening the
+   sheet on either step shows the background download's progress */
 function megaProgress(done,total){
-  var wrap=$("megaProgressWrap");
-  if(!total){ wrap.classList.add("hidden"); return; }
-  wrap.classList.remove("hidden");
-  $("megaProgressBar").style.width=Math.round(done/total*100)+"%";
+  [["megaProgressWrap","megaProgressBar"],
+   ["megaLinkProgressWrap","megaLinkProgressBar"]].forEach(function(pair){
+    var wrap=$(pair[0]);
+    if(!wrap) return;
+    if(!total){ wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    $(pair[1]).style.width=Math.round(done/total*100)+"%";
+  });
 }
 /* Saved links live only on this device (localStorage, same store the
    settings already use): folder name + date, tap to show its tree. */
@@ -2277,16 +2355,102 @@ function renderMegaSaved(){
 }
 /* Folder-tree step state. megaStep is which sheet step shows (link
    paste or folder tree) so reopening the sheet lands back on the
-   tree; megaPhase is tree (picking) / downloading / done (result
-   shown, bottom button becomes 閉じる). */
+   tree. Background downloads are a job queue: megaActiveJob runs,
+   megaQueue waits behind it, and megaBatch collects the summaries of
+   one uninterrupted run (active + queued) for the badge and for the
+   result shown when the sheet is reopened. megaSelectionSeq lets a
+   finishing job clear its own folder selection without wiping a
+   newer pick the user made while it was downloading. */
 var megaStep="link";
-var megaPhase="tree";
 var megaTreeState=null; /* {parsed, model, selected} */
 var megaExpanded={};
-var megaPendingCamera=false;
 var megaCancelReject=null;
+var megaSelectionSeq=0;
+var megaQueue=[], megaActiveJob=null, megaBatch=null;
+var megaLastSummary="", megaBadgeDoneText="", megaBadgeDoneError=false;
+var megaBadgeTimer=null;
 function megaModelName(model){
   return model.name||(model.isFile?"ファイル":"MEGAフォルダ");
+}
+function megaIsDownloading(){ return !!(megaActiveJob||megaQueue.length); }
+function megaJobs(){
+  var jobs=[];
+  if(megaActiveJob) jobs.push(megaActiveJob);
+  return jobs.concat(megaQueue);
+}
+function megaAggregate(){
+  var agg={done:0,total:0,added:0,failed:0};
+  megaJobs().forEach(function(job){
+    agg.done+=Math.min(job.index,job.total);
+    agg.total+=job.total;
+    agg.added+=job.added;
+    agg.failed+=job.failed;
+  });
+  return agg;
+}
+function megaDownloadStatusText(){
+  var job=megaActiveJob;
+  if(!job) return megaQueue.length?"裏でダウンロード待ち "+megaQueue.length+"件":"";
+  if(job.cancelled)
+    return "中止しているよ…（今の1枚が終わったら止まるよ。読み込み済みはそのまま残るよ）";
+  return "裏でダウンロード中 「"+job.folderName+"」 "+
+    Math.min(job.index+1,job.total)+"/"+job.total+
+    (job.currentName?"："+job.currentName:"")+
+    (job.failed?"／失敗 "+job.failed+"件":"")+
+    (megaQueue.length?"（待ち "+megaQueue.length+"件）":"");
+}
+/* top-bar badge: live MEGA done/total while downloading (with the
+   failure count as soon as any image fails), then a brief 完了.
+   A run with failures or a cancel keeps its badge until the next
+   import starts, so the error indication is not missed. */
+function updateMegaBadge(){
+  var badge=$("megaBgBadge");
+  if(!badge) return;
+  if(megaIsDownloading()){
+    if(megaBadgeTimer){ clearTimeout(megaBadgeTimer); megaBadgeTimer=null; }
+    var agg=megaAggregate();
+    var cancelling=!!(megaActiveJob&&megaActiveJob.cancelled);
+    badge.textContent=(cancelling?"MEGA 中止中 ":"MEGA ")+
+      agg.done+"/"+agg.total+
+      (agg.failed?" 失敗"+agg.failed:"")+
+      (megaQueue.length?" 待ち"+megaQueue.length+"件":"");
+    badge.title=megaJobs().map(function(j){return "「"+j.folderName+"」"}).join(" ")+
+      " を裏でダウンロード中（MEGAリンクで詳細・中止）";
+    badge.classList.toggle("has-error",agg.failed>0);
+    badge.classList.remove("is-done","hidden");
+  }else if(megaBadgeDoneText){
+    badge.textContent=megaBadgeDoneText;
+    badge.title=megaLastSummary||megaBadgeDoneText;
+    badge.classList.toggle("has-error",megaBadgeDoneError);
+    badge.classList.toggle("is-done",!megaBadgeDoneError);
+    badge.classList.remove("hidden");
+  }else{
+    badge.textContent="";
+    badge.classList.add("hidden");
+    badge.classList.remove("has-error","is-done");
+  }
+}
+/* sheet progress bars + link-step cancel button + badge, in sync */
+function updateMegaProgressUI(){
+  if(megaIsDownloading()){
+    var agg=megaAggregate();
+    megaProgress(agg.done,agg.total);
+  }else{
+    megaProgress(0,0);
+  }
+  var cancelBtn=$("megaCancelBtn");
+  if(cancelBtn)
+    cancelBtn.classList.toggle("hidden",!(megaTreeBusy||megaIsDownloading()));
+  updateMegaBadge();
+}
+/* reopening the sheet mid-download (or after it finished) lands on
+   live progress / the stored summary, with cancel available */
+function refreshMegaSheet(){
+  updateMegaProgressUI();
+  updateMegaTreeActions();
+  if(megaTreeBusy) return; /* the folder-list load owns the status line */
+  if(megaIsDownloading()) megaStatus(megaDownloadStatusText());
+  else if(megaLastSummary) megaStatus(megaLastSummary);
 }
 function showMegaStep(step){
   megaStep=(step==="tree"&&megaTreeState)?"tree":"link";
@@ -2298,20 +2462,32 @@ function showMegaStep(step){
 function updateMegaTreeActions(){
   var back=$("megaTreeBackBtn"), cancel=$("megaTreeCancelBtn"), btn=$("megaImportBtn");
   var sel=megaTreeState&&megaTreeState.selected;
-  back.disabled=megaPhase==="downloading";
-  back.textContent=megaPhase==="done"?"別のフォルダを選ぶ":"別のリンク";
-  cancel.classList.toggle("hidden",megaPhase!=="downloading");
-  if(megaPhase==="downloading"){
-    btn.disabled=true; btn.textContent="ダウンロード中…";
-  }else if(megaPhase==="done"){
-    btn.disabled=false; btn.textContent="閉じる";
-  }else if(sel){
+  var downloading=megaIsDownloading();
+  /* the tree stays pickable while a download runs: another folder
+     queues behind it instead of being blocked */
+  back.disabled=false;
+  back.textContent=(!downloading&&!sel&&megaLastSummary)
+    ?"別のフォルダを選ぶ":"別のリンク";
+  cancel.classList.toggle("hidden",!downloading);
+  if(sel){
     btn.disabled=false;
-    btn.textContent="「"+megaModelName(sel)+"」を読み込む（"+
+    btn.textContent="「"+megaModelName(sel)+"」を"+
+      (downloading?"待ちに追加":"読み込む")+"（"+
       (sel.direct===sel.total?sel.total+"枚":"配下"+sel.total+"枚")+"）";
+  }else if(downloading){
+    btn.disabled=true; btn.textContent="裏でダウンロード中…";
+  }else if(megaLastSummary){
+    btn.disabled=false; btn.textContent="閉じる";
   }else{
     btn.disabled=true; btn.textContent="フォルダを選んでね";
   }
+  var hint=$("megaTreeHint");
+  if(hint) hint.textContent=downloading
+    ?"裏でダウンロード中。別のフォルダも選べるよ"
+    :(sel?"読み込むとプレビューに戻るよ"
+      :(megaLastSummary?"結果だよ。別のフォルダも選べるよ"
+        :"読み込むフォルダを選んでね"));
+  updateMegaProgressUI();
 }
 var MEGA_FOLDER_SVG='<svg width="22" height="18" viewBox="0 0 24 20" fill="none" aria-hidden="true"><path d="M2 4a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 function renderMegaTree(){
@@ -2326,7 +2502,8 @@ function renderMegaTree(){
   function addRow(model,depth){
     var row=document.createElement("div");
     row.className="mega-tree-row";
-    row.style.paddingLeft=(depth*18)+"px";
+    /* indent per level, capped so deep nesting can't eat the name */
+    row.style.paddingLeft=(Math.min(depth,8)*14)+"px";
     row.setAttribute("role","treeitem");
     row.setAttribute("aria-level",String(depth+1));
     if(model.children.length){
@@ -2353,7 +2530,7 @@ function renderMegaTree(){
     var sel=document.createElement("button");
     sel.type="button";
     sel.className="mega-tree-select"+(selected?" selected":"");
-    sel.disabled=!model.total||megaPhase==="downloading";
+    sel.disabled=!model.total;
     sel.setAttribute("aria-pressed",selected?"true":"false");
     sel.setAttribute("data-mega-focus","select-"+model.id);
     sel.innerHTML='<span class="mega-folder-icon">'+MEGA_FOLDER_SVG+'</span>'+
@@ -2364,10 +2541,11 @@ function renderMegaTree(){
       (selected?"✓":"")+'</span>';
     sel.addEventListener("click",function(){
       megaTreeState.selected=model;
-      if(megaPhase==="done") megaPhase="tree";
+      megaSelectionSeq++;
       renderMegaTree();
       megaStatus("「"+megaModelName(model)+"」を選んだよ（"+
-        megaFolderCountText(model)+"）");
+        megaFolderCountText(model)+"）"+
+        (megaIsDownloading()?"。「待ちに追加」で裏の列に入るよ":""));
     });
     row.appendChild(sel);
     box.appendChild(row);
@@ -2382,49 +2560,54 @@ function renderMegaTree(){
   }
   updateMegaTreeActions();
 }
-/* Runs when any sheet closes: if a MEGA folder import finished while
-   its result was showing in the sheet, start the camera / jump to the
-   first unshot cut now (the old auto-close behaviour, deferred). */
-function megaAfterSheetClose(){
-  if(!megaPendingCamera) return;
-  megaPendingCamera=false;
-  if(!currentRef()||refs.indexOf(currentRef())<0){
-    var first=refs.filter(function(r){return !isDone(r)})[0]||refs[0];
-    if(first) openCamera(first.id);
-  }else if(!streamLive()&&!bgUrl){
-    startCamera();
-  }
-  renderList();
-}
-function cancelMega(){
-  megaCancel=true;
-  megaStatus("中止しているよ…"+
-    (megaPhase==="downloading"?"（今の1枚が終わったら止まるよ）":""));
+/* Cancel is split in two: the link-step button cancels a folder-list
+   load while one is running, otherwise it cancels the background
+   downloads (active + queued). Already-imported cuts always stay. */
+function cancelMegaTreeLoad(){
+  megaTreeCancel=true;
+  megaStatus("中止しているよ…");
   if(megaCancelReject) megaCancelReject({megaCancelled:true});
 }
+function cancelMegaDownloads(){
+  if(!megaIsDownloading()) return;
+  megaJobs().forEach(function(job){ job.cancelled=true; });
+  megaStatus("中止しているよ…（今の1枚が終わったら止まるよ。読み込み済みはそのまま残るよ）");
+  updateMegaTreeActions();
+  if(!megaActiveJob) pumpMegaQueue();
+}
 /* Step 1: load only the folder metadata and show the tree.
-   No image downloads happen here. */
+   No image downloads happen here, and a background download from an
+   earlier folder keeps running while another link's tree loads. */
 function loadMegaTree(rawUrl){
-  if(megaBusy||importing){
-    megaStatus("ほかの読み込みが終わってから試してね");
+  if(megaTreeBusy){
+    megaStatus("フォルダ一覧を確認中だよ。少し待ってね");
     return;
   }
   var parsed;
   try{ parsed=parseMegaLink(rawUrl); }
-  catch(e){ showMegaStep("link"); megaStatus(e.message,true); return; }
-  megaBusy=true; megaCancel=false;
-  importing=true; setImportBusy(true);
+  catch(e){
+    showMegaStep("link");
+    megaStatus(e.message+(megaIsDownloading()?"（裏のダウンロードは続いているよ）":""),true);
+    return;
+  }
+  megaTreeBusy=true; megaTreeCancel=false;
+  $("megaLinkBtn").disabled=true;
   showMegaStep("link");
-  $("megaCancelBtn").classList.remove("hidden");
-  megaProgress(0,0);
+  updateMegaProgressUI();
   megaStatus("MEGA読み込み部品を用意しているよ…");
   function finishLoad(){
-    megaBusy=false; importing=false; setImportBusy(false);
-    $("megaCancelBtn").classList.add("hidden");
+    megaTreeBusy=false;
+    $("megaLinkBtn").disabled=importing;
     megaCancelReject=null;
+    updateMegaProgressUI();
+  }
+  function bgNote(){
+    if(!megaIsDownloading()) return "";
+    var agg=megaAggregate();
+    return "（裏でMEGAダウンロード中 "+agg.done+"/"+agg.total+"）";
   }
   loadMegajs().then(function(mega){
-    if(megaCancel) throw {megaCancelled:true};
+    if(megaTreeCancel) throw {megaCancelled:true};
     megaStatus("フォルダの一覧を確認しているよ…（画像はまだダウンロードしないよ）");
     var root=mega.File.fromURL(parsed.megaUrl||parsed.url);
     return Promise.race([
@@ -2437,7 +2620,7 @@ function loadMegaTree(rawUrl){
       new Promise(function(_,reject){ megaCancelReject=reject; })
     ]).then(function(loaded){ return loaded||root; });
   }).then(function(root){
-    if(megaCancel) throw {megaCancelled:true};
+    if(megaTreeCancel) throw {megaCancelled:true};
     if(parsed.subId&&root.nodeId!==parsed.subId){
       var sub=null;
       (function find(node){
@@ -2460,7 +2643,8 @@ function loadMegaTree(rawUrl){
     }
     /* nothing to choose (single folder/file): preselect it */
     if(!model.children.length&&model.total) megaTreeState.selected=model;
-    megaPhase="tree";
+    megaSelectionSeq++;
+    megaLastSummary="";
     /* the link is saved once its folder name is known, before any
        image download, so it is there even if the user backs out */
     saveMegaLink(parsed.url,megaModelName(model));
@@ -2469,30 +2653,30 @@ function loadMegaTree(rawUrl){
     if(!model.total){
       megaStatus("画像が入っていなかったよ"+
         (model.skipped?"（画像以外 "+model.skipped+"件だけだったよ）":"")+
-        "。「別のリンク」で戻れるよ",true);
+        "。「別のリンク」で戻れるよ"+bgNote(),true);
     }else if(megaTreeState.selected){
       megaStatus("「"+megaModelName(model)+"」を読み込む準備ができたよ（"+
-        megaFolderCountText(model)+"）");
+        megaFolderCountText(model)+"）"+bgNote());
     }else{
-      megaStatus("読み込みたいフォルダを選んでね（全体で配下"+model.total+"枚）");
+      megaStatus("読み込みたいフォルダを選んでね（全体で配下"+model.total+"枚）"+bgNote());
     }
   }).catch(function(err){
     finishLoad();
     showMegaStep("link");
-    if(err&&err.megaCancelled){ megaStatus("中止したよ",true); return; }
-    megaStatus(megaErrorMessage(err),true);
+    if(err&&err.megaCancelled){ megaStatus("中止したよ"+bgNote(),true); return; }
+    megaStatus(megaErrorMessage(err)+bgNote(),true);
   });
 }
-/* Step 2: download the selected folder (direct images take its name
-   as place; subfolder images take each subfolder name, as before). */
+/* Step 2: queue the selected folder and go straight back to the
+   preview. Downloads run in the background (direct images take the
+   folder name as place; subfolder images take each subfolder name,
+   as before), one file at a time, registering each cut in the list
+   as soon as it lands. Picking another folder meanwhile queues it
+   behind the running job instead of blocking. */
 function importSelectedMegaFolder(){
-  if(megaPhase==="done"){ closeSheets(); return; }
-  if(megaBusy||importing){
-    megaStatus("ほかの読み込みが終わってから試してね");
-    return;
-  }
   var sel=megaTreeState&&megaTreeState.selected;
   if(!sel||!sel.total){
+    if(!megaIsDownloading()&&megaLastSummary){ closeSheets(); return; }
     megaStatus("読み込むフォルダを選んでね",true);
     return;
   }
@@ -2501,76 +2685,145 @@ function importSelectedMegaFolder(){
     megaStatus("このフォルダには画像が入っていなかったよ",true);
     return;
   }
-  var folderName=megaModelName(sel);
-  var total=found.images.length, index=0;
-  var added=0, failed=0, errors=[];
-  megaBusy=true; megaCancel=false;
-  importing=true; setImportBusy(true);
-  megaPhase="downloading";
-  renderMegaTree();
-  megaProgress(0,total);
-  megaStatus("「"+folderName+"」から "+total+"件をダウンロードするよ…");
-  function finishDownload(summary){
-    megaBusy=false; importing=false; setImportBusy(false);
-    megaProgress(0,0);
-    if(added){
-      syncPlaceAfterImport(); sortRefs(); renderList();
-      megaPendingCamera=true;
-      megaPhase="done";
-    }else{
-      megaPhase="tree";
-    }
-    renderMegaTree();
-    megaStatus(summary,true);
+  enqueueMegaFolder(sel,found);
+}
+function enqueueMegaFolder(sel,found){
+  var job={
+    model:sel, folderName:megaModelName(sel),
+    images:found.images, skipped:found.skipped, total:found.images.length,
+    index:0, added:0, failed:0, errors:[], cancelled:false, currentName:"",
+    /* only a job started with nothing selected may auto-select its
+       first landed cut; a cut the user is shooting is never yanked */
+    hadCurrent:!!currentRef(), autoSelected:false,
+    selectionSeq:megaSelectionSeq
+  };
+  if(!megaIsDownloading()){
+    megaBatch={summaries:[],added:0,failed:0,cancelled:false};
+    megaLastSummary="";
+    megaBadgeDoneText=""; megaBadgeDoneError=false;
+    if(megaBadgeTimer){ clearTimeout(megaBadgeTimer); megaBadgeTimer=null; }
   }
-  function step(){
-    if(megaCancel||index>=total){
-      var reasons={};
-      if(found.skipped) reasons.nonimage=found.skipped;
-      if(failed) reasons.unreadable=failed;
-      recordImport("MEGA共有リンク",found.images.map(function(im){
-        return {file:{name:im.name,size:im.node.size||0,type:mimeForName(im.name)}};
-      }),added,found.skipped+failed,reasons,errors);
-      var summary=(megaCancel?"中止したよ。":"完了：")+
-        "「"+folderName+"」から読み込み "+added+"件"+
-        (found.skipped?"／画像以外スキップ "+found.skipped+"件":"")+
-        (failed?"／失敗 "+failed+"件":"")+
-        (errors.length?" ／ "+errors.slice(0,3).join(" ／ "):"")+
-        (added?"。別のフォルダも選べるよ":"");
-      finishDownload(summary);
-      return;
-    }
-    var im=found.images[index];
-    megaProgress(index,total);
-    megaStatus("ダウンロード中 "+(index+1)+"/"+total+"："+im.name);
-    return Promise.resolve()
-      .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
-      .then(function(data){
-        if(megaCancel) return;
-        var blob=new Blob([data],{type:mimeForName(im.name)});
-        if(!blob.size) throw new Error("0バイトだったよ");
-        pushRef(blob,im.name,im.place);
-        added++;
-      })
-      .catch(function(err){
-        if(megaCancel) return;
-        failed++;
-        errors.push(im.name+"："+megaErrorMessage(err));
-        /* quota / rate limit: the rest would fail the same way */
-        if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
-            .test(String((err&&err.message)||err))){
-          failed+=total-index-1;
-          index=total-1;
+  megaQueue.push(job);
+  updateMegaTreeActions();
+  /* back to the camera preview immediately; the badge tracks progress */
+  closeSheets();
+  pumpMegaQueue();
+  if(!megaTreeBusy) megaStatus(megaDownloadStatusText());
+}
+function pumpMegaQueue(){
+  if(megaActiveJob) return;
+  var job=megaQueue.shift();
+  if(!job) return;
+  megaActiveJob=job;
+  stepMegaJob(job);
+}
+function stepMegaJob(job){
+  if(job.cancelled||job.index>=job.total){ finishMegaJob(job); return; }
+  var im=job.images[job.index];
+  job.currentName=im.name;
+  updateMegaProgressUI();
+  if($("megaSheet").classList.contains("open")) updateMegaTreeActions();
+  if(!megaTreeBusy) megaStatus(megaDownloadStatusText());
+  Promise.resolve()
+    .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
+    .then(function(data){
+      if(job.cancelled) return; /* in-flight image is dropped on cancel */
+      var blob=new Blob([data],{type:mimeForName(im.name)});
+      if(!blob.size) throw new Error("0バイトだったよ");
+      var ref=pushRef(blob,im.name,im.place);
+      job.added++;
+      /* progressive registration: place, sort order and the list all
+         update per landed image, thumbnails queue as usual */
+      try{
+        syncPlaceAfterImport(); sortRefs();
+        if(!job.hadCurrent&&!job.autoSelected&&!currentRef()){
+          job.autoSelected=true;
+          if(streamLive()||bgUrl) openCamera(ref.id);
+          else gotoRef(ref);
+        }else{
+          renderList(); updateCamTexts();
         }
-      })
-      .then(function(){
-        index++;
-        megaProgress(Math.min(index,total),total);
-        return yieldMain();
-      })
-      .then(step);
+      }catch(e){}
+    })
+    .catch(function(err){
+      if(job.cancelled) return;
+      job.failed++;
+      job.errors.push(im.name+"："+megaErrorMessage(err));
+      /* quota / rate limit: the rest of this folder would fail the same way */
+      if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
+          .test(String((err&&err.message)||err))){
+        job.failed+=job.total-job.index-1;
+        job.index=job.total-1;
+      }
+    })
+    .then(function(){
+      job.index++;
+      updateMegaProgressUI();
+      if($("megaSheet").classList.contains("open")) updateMegaTreeActions();
+      return yieldMain();
+    })
+    .then(function(){ stepMegaJob(job); });
+}
+function finishMegaJob(job){
+  var reasons={};
+  if(job.skipped) reasons.nonimage=job.skipped;
+  if(job.failed) reasons.unreadable=job.failed;
+  recordImport("MEGA共有リンク",job.images.map(function(im){
+    return {file:{name:im.name,size:im.node.size||0,type:mimeForName(im.name)}};
+  }),job.added,job.skipped+job.failed,reasons,job.errors);
+  var summary=(job.cancelled?"中止したよ。":"完了：")+
+    "「"+job.folderName+"」から読み込み "+job.added+"件"+
+    (job.skipped?"／画像以外スキップ "+job.skipped+"件":"")+
+    (job.failed?"／失敗 "+job.failed+"件":"")+
+    (job.errors.length?" ／ "+job.errors.slice(0,3).join(" ／ "):"")+
+    (job.added?"。別のフォルダも選べるよ":"");
+  if(megaBatch){
+    megaBatch.summaries.push(summary);
+    megaBatch.added+=job.added;
+    megaBatch.failed+=job.failed;
+    if(job.cancelled) megaBatch.cancelled=true;
   }
-  step();
+  megaActiveJob=null;
+  job.currentName="";
+  /* clear this job's folder selection, unless the user has picked
+     something else since queueing it */
+  if(megaTreeState&&megaTreeState.selected===job.model&&
+     megaSelectionSeq===job.selectionSeq)
+    megaTreeState.selected=null;
+  if(job.added){
+    syncPlaceAfterImport(); sortRefs(); renderList(); updateCamTexts();
+  }
+  renderMegaTree();
+  if(megaQueue.length){
+    pumpMegaQueue();
+    if(!megaTreeBusy) megaStatus(megaDownloadStatusText());
+  }else{
+    finishMegaBatch(summary);
+  }
+}
+function finishMegaBatch(lastSummary){
+  var batch=megaBatch||{summaries:[lastSummary],added:0,failed:0,cancelled:false};
+  megaBatch=null;
+  megaLastSummary=batch.summaries.join(" ／ ");
+  megaBadgeDoneError=!!(batch.failed||batch.cancelled);
+  megaBadgeDoneText=batch.cancelled
+    ?"MEGA 中止"+(batch.failed?" 失敗"+batch.failed:"")
+    :"MEGA 完了"+(batch.added?" "+batch.added+"件":"")+
+      (batch.failed?" 失敗"+batch.failed:"");
+  updateMegaProgressUI();
+  updateMegaTreeActions();
+  if(!megaTreeBusy) megaStatus(megaLastSummary,true);
+  if(!megaBadgeDoneError){
+    var doneText=megaBadgeDoneText;
+    if(megaBadgeTimer) clearTimeout(megaBadgeTimer);
+    megaBadgeTimer=setTimeout(function(){
+      megaBadgeTimer=null;
+      if(!megaIsDownloading()&&megaBadgeDoneText===doneText){
+        megaBadgeDoneText="";
+        updateMegaBadge();
+      }
+    },6000);
+  }
 }
 $("megaLinkBtn").addEventListener("click",function(){
   loadMegaTree($("megaLinkInput").value);
@@ -2578,22 +2831,28 @@ $("megaLinkBtn").addEventListener("click",function(){
 $("megaLinkInput").addEventListener("keydown",function(e){
   if(e.key==="Enter"){ e.preventDefault(); loadMegaTree($("megaLinkInput").value); }
 });
-$("megaCancelBtn").addEventListener("click",cancelMega);
-$("megaTreeCancelBtn").addEventListener("click",cancelMega);
+$("megaCancelBtn").addEventListener("click",function(){
+  if(megaTreeBusy) cancelMegaTreeLoad();
+  else cancelMegaDownloads();
+});
+$("megaTreeCancelBtn").addEventListener("click",cancelMegaDownloads);
 $("megaImportBtn").addEventListener("click",importSelectedMegaFolder);
 $("megaTreeBackBtn").addEventListener("click",function(){
-  if(megaPhase==="downloading") return;
-  if(megaPhase==="done"){
-    megaPhase="tree";
+  var sel=megaTreeState&&megaTreeState.selected;
+  if(!megaIsDownloading()&&!sel&&megaLastSummary){
+    megaLastSummary="";
     renderMegaTree();
     megaStatus("読み込みたいフォルダを選んでね");
     return;
   }
   showMegaStep("link");
   renderMegaSaved();
-  megaStatus("");
+  refreshMegaSheet();
+  if(!megaIsDownloading()&&!megaLastSummary) megaStatus("");
 });
 renderMegaSaved();
+updateMegaBadge();
+
 
 /* ---------- list rendering ---------- */
 function deleteRef(r){
@@ -3594,8 +3853,22 @@ $("exposureRange").addEventListener("input",function(e){
     .catch(function(){});
 });
 
-/* pinch + tap + long-press on the preview */
+/* pinch + tap + long-press + left/right swipe on the preview.
+   Swipe left = next cut, swipe right = previous cut, in the current
+   sort order and stopping at both ends (same as the ←/→ buttons, no
+   wrap). It is single-touch only: a second finger cancels it into a
+   pinch, a fired long-press cancels it, and the movement must be
+   clearly horizontal in the orientation the user sees. */
 var pointers={}, pointerCount=0, pinchStart=null, tapStart=null, longPressTimer=null;
+var swipeStart=null;
+function swipeRef(dir){
+  var i=refs.indexOf(currentRef());
+  if(i<0) return false;
+  var r=refs[i+dir];
+  if(!r) return false; /* stop at the ends, like prev/next buttons */
+  gotoRef(r); /* label + list highlight + overlay update as feedback */
+  return true;
+}
 /* Map a client point to frame-local 0..1 coordinates. getBoundingClientRect
    is the axis-aligned box, so in manual-rotate mode its width/height are
    swapped relative to the frame and the axes must be un-rotated. Pinch
@@ -3628,14 +3901,19 @@ frameEl.addEventListener("pointerdown",function(e){
   pointerCount=Object.keys(pointers).length;
   var pt=framePoint(e.clientX,e.clientY), x=pt.x, y=pt.y;
   if(pointerCount===2){
-    clearTimeout(longPressTimer); tapStart=null;
+    /* second finger: this is a pinch, never a swipe or a tap */
+    clearTimeout(longPressTimer); tapStart=null; swipeStart=null;
     pinchStart={dist:pointerDist(),zoom:zoomState.value};
     if(zoomState.anim) cancelAnimationFrame(zoomState.anim);
   }else if(pointerCount===1){
     tapStart={x:x,y:y,cx:e.clientX,cy:e.clientY,t:Date.now()};
+    swipeStart={id:e.pointerId,cx:e.clientX,cy:e.clientY,t:Date.now()};
     clearTimeout(longPressTimer);
     longPressTimer=setTimeout(function(){
-      if(tapStart&&pointerCount===1){ applyFocus(tapStart.x,tapStart.y,true); tapStart=null; }
+      if(tapStart&&pointerCount===1){
+        applyFocus(tapStart.x,tapStart.y,true);
+        tapStart=null; swipeStart=null; /* AE/AF lock owns this touch */
+      }
     },550);
   }
 });
@@ -3652,13 +3930,27 @@ frameEl.addEventListener("pointermove",function(e){
   }
 });
 function endPointer(e){
-  var wasTap=tapStart&&pointerCount===1&&Date.now()-tapStart.t<350;
+  var moved=tapStart?Math.hypot(e.clientX-tapStart.cx,e.clientY-tapStart.cy):0;
+  /* a tap is short AND nearly still, so a quick swipe never also
+     fires tap-to-focus at its start point */
+  var wasTap=tapStart&&pointerCount===1&&Date.now()-tapStart.t<350&&moved<=12;
+  var swiped=false;
+  if(e.type==="pointerup"&&swipeStart&&swipeStart.id===e.pointerId&&pointerCount===1){
+    var dcx=e.clientX-swipeStart.cx, dcy=e.clientY-swipeStart.cy;
+    /* delta in the orientation the user sees: in manual-rotate mode
+       the UI is turned +90deg, so the seen-horizontal axis is the
+       client's vertical axis (same un-rotation as framePoint) */
+    var du=effectiveRotate()===1?dcy:dcx;
+    var dv=effectiveRotate()===1?-dcx:dcy;
+    if(Math.abs(du)>48&&Math.abs(du)>Math.abs(dv)*1.5)
+      swiped=swipeRef(du<0?1:-1);
+  }
   delete pointers[e.pointerId];
   pointerCount=Object.keys(pointers).length;
   clearTimeout(longPressTimer);
   if(pointerCount<2) pinchStart=null;
-  if(wasTap&&e.type==="pointerup") applyFocus(tapStart.x,tapStart.y,false);
-  if(pointerCount===0) tapStart=null;
+  if(wasTap&&!swiped&&e.type==="pointerup") applyFocus(tapStart.x,tapStart.y,false);
+  if(pointerCount===0){ tapStart=null; swipeStart=null; }
 }
 frameEl.addEventListener("pointerup",endPointer);
 frameEl.addEventListener("pointercancel",endPointer);
