@@ -1100,6 +1100,33 @@
     padding-bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #shutterArea{
     padding-bottom:calc(8px + var(--sa-b))}
+
+  /* ===== revision: narrower list, rail rearranged, frameless tool bar =====
+     List column: JS (updateLandscapeColumns) shrinks the measured list
+     width by 10% and gives the freed width to the preview column (the
+     fallback below is likewise 90% of the old 15%/124px). The left
+     safe-area padding is untouched. Tool bar: the panel background /
+     border / radius around 重ね・点滅・…・完了 + 濃さ slider are gone
+     (buttons themselves unchanged, still right-aligned under the
+     preview). Rail: 実写 stays at the top,
+     lens pills + shutter centre in the flexible middle row (lower
+     than before), zoom readout under them, and iOSカメラを開く is a
+     short, full-rail-width horizontal rectangle pinned to the very
+     bottom (bottom padding still carries the home-indicator inset). */
+  #toolBar{background:transparent;border:0;border-radius:0}
+  #camView.is-landscape .cam-main{
+    grid-template-columns:
+      minmax(0,var(--list-col-w,calc(min(13.5%,111.6px) + var(--sa-l))))
+      minmax(0,1fr)
+      minmax(112px,calc(min(15%,112px) + var(--sa-r)))}
+  /* 2px less top margin: just enough row height for the frame to
+     absorb the list's freed 10% on a phone without side bars */
+  #camView.is-landscape #toolBar{margin-top:4px}
+  #camView.is-landscape #shutterArea{
+    grid-template-rows:auto minmax(0,1fr) auto auto}
+  #camView.is-landscape #nativeCamBtn{grid-row:4;grid-column:1/3;
+    justify-self:stretch;align-self:stretch;width:auto;max-width:none;
+    height:48px;min-height:48px;max-height:48px;margin:0;padding:4px 2px}
 </style>
 </head>
 <body>
@@ -1668,45 +1695,64 @@ function updateEmptyState(){
 
 /* ---------- filename parsing ---------- */
 function parseName(name){
-  var m=name.match(/^(\d{1,3})-(\d{1,3})\b.*?\.mkv_(\d+)\.(\d+)(?:\.[^.]+)?$/i);
+  /* Known pattern only: season-episode head, then .mkv_HHMMSS.mmm at
+     the end (e.g. 01-01 「…」.mkv_001857.252.jpg = 00:18:57.252).
+     The six digits are HH MM SS, NOT total seconds — reading them as
+     seconds turned 00:23:20.3 into a bogus 38:40.3 label. Anything
+     else (wrong digit count, MM/SS >= 60) is no match: no label. */
+  var m=name.match(/^(\d{1,3})-(\d{1,3})\b.*?\.mkv_(\d{2})(\d{2})(\d{2})\.(\d{1,3})(?:\.[^.]+)?$/i);
   var season,ep,ms;
   if(m){
     season=parseInt(m[1],10); ep=parseInt(m[2],10);
-    var frac=(m[4]+"000").slice(0,3);
-    ms=parseInt(m[3],10)*1000+parseInt(frac,10);
+    var hh=parseInt(m[3],10), mi=parseInt(m[4],10), ss2=parseInt(m[5],10);
+    if(mi>=60||ss2>=60) return null;
+    var frac=(m[6]+"000").slice(0,3);
+    ms=((hh*60+mi)*60+ss2)*1000+parseInt(frac,10);
   }else{
-    var m2=name.match(/^(\d{1,3})-(\d{1,3})\b.*?\[(\d+):(\d{2})(?:\.(\d))?\]/);
+    var m2=name.match(/^(\d{1,3})-(\d{1,3})\b.*?\[(?:(\d+):)?(\d+):(\d{2})(?:\.(\d))?\]/);
     if(!m2) return null;
     season=parseInt(m2[1],10); ep=parseInt(m2[2],10);
-    ms=(parseInt(m2[3],10)*60+parseInt(m2[4],10))*1000+(m2[5]?parseInt(m2[5],10)*100:0);
+    var bh=m2[3]?parseInt(m2[3],10):0, bm=parseInt(m2[4],10), bs=parseInt(m2[5],10);
+    if(bs>=60||(m2[3]&&bm>=60)) return null;
+    ms=((bh*60+bm)*60+bs)*1000+(m2[6]?parseInt(m2[6],10)*100:0);
   }
   var tenths=Math.round(ms/100);
-  var mm=Math.floor(tenths/600), ss=Math.floor((tenths%600)/10), t=tenths%10;
+  var hh2=Math.floor(tenths/36000), mm=Math.floor((tenths%36000)/600),
+      ss=Math.floor((tenths%600)/10), t=tenths%10;
   function p2(n){return (n<10?"0":"")+n}
+  var time=(hh2>0?hh2+":"+p2(mm):p2(mm))+":"+p2(ss)+"."+t;
   return {season:season,ep:ep,ms:ms,
-    label:p2(season)+"-"+p2(ep)+" ["+p2(mm)+":"+p2(ss)+"."+t+"]"};
+    label:p2(season)+"-"+p2(ep)+" ["+time+"]"};
+}
+function compareNames(a,b){
+  return String(a).localeCompare(String(b),"ja",{numeric:true,sensitivity:"base"});
 }
 /* refs array order IS the displayed order everywhere (left list,
    prev/next, next-unshot, export list), so re-sorting here is all a
    mode switch needs; currentId is untouched, keeping the selected cut. */
 function sortRefs(){
   var mode=settings.sortMode;
+  function groupOf(r){
+    if(r.parsed) return [r.parsed.season,r.parsed.ep];
+    var h=String(r.name).match(/^(\d{1,3})-(\d{1,3})\b/);
+    return h?[parseInt(h[1],10),parseInt(h[2],10)]:[9999,9999];
+  }
   refs.sort(function(a,b){
     if(mode==="import") return (a.seq||0)-(b.seq||0);
     if(mode==="name"){
       /* natural filename order: img2 before img10 */
-      return a.name.localeCompare(b.name,"ja",{numeric:true,sensitivity:"base"})||
-             (a.seq||0)-(b.seq||0);
+      return compareNames(a.name,b.name)||(a.seq||0)-(b.seq||0);
     }
-    if(a.parsed&&b.parsed){
-      return a.parsed.season-b.parsed.season||a.parsed.ep-b.parsed.ep||
-             a.parsed.ms-b.parsed.ms||a.name.localeCompare(b.name,"ja")||
-             (a.seq||0)-(b.seq||0);
-    }
-    if(a.parsed) return -1;
-    if(b.parsed) return 1;
-    return a.name.localeCompare(b.name,"ja",{numeric:true,sensitivity:"base"})||
-           (a.seq||0)-(b.seq||0);
+    var ga=groupOf(a), gb=groupOf(b);
+    if(ga[0]!==gb[0]) return ga[0]-gb[0];
+    if(ga[1]!==gb[1]) return ga[1]-gb[1];
+    if(a.parsed&&b.parsed&&a.parsed.ms!==b.parsed.ms)
+      return a.parsed.ms-b.parsed.ms;
+    /* unparsed cuts interleave by natural filename order inside their
+       season/episode group instead of being dumped at the end in
+       download order; seq (reserved in sorted order at import time)
+       is only the final tiebreak */
+    return compareNames(a.name,b.name)||(a.seq||0)-(b.seq||0);
   });
 }
 function refById(id){ for(var i=0;i<refs.length;i++) if(refs[i].id===id) return refs[i]; return null; }
@@ -1921,8 +1967,8 @@ function fmtClock(d){
   return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());
 }
 function yieldMain(){ return new Promise(function(r){ setTimeout(r,0); }); }
-function pushRef(blob,name,place){
-  var ref={id:uid++,seq:nextImportSeq++,file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
+function pushRef(blob,name,place,presetSeq){
+  var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
     parsed:parseName(name),shots:[],done:false,edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
   refs.push(ref);
@@ -2056,6 +2102,14 @@ function makeThumb(r){
 }
 function addImportItems(items,route){
   if(importing||!items.length) return Promise.resolve();
+  /* Register in natural filename/path order, not picker order: the
+     iOS picker and ZIP entry order are arbitrary, so seq (and thus
+     読み込んだ順) follows the names. One-by-one picks are unaffected. */
+  items=items.slice().sort(function(a,b){
+    var pa=a.path||(a.file&&a.file.webkitRelativePath)||(a.file&&a.file.name)||"";
+    var pb=b.path||(b.file&&b.file.webkitRelativePath)||(b.file&&b.file.name)||"";
+    return compareNames(pa,pb);
+  });
   importing=true; setImportBusy(true);
   var token=++importToken;
   function alive(){ return token===importToken; }
@@ -2107,6 +2161,7 @@ function addImportItems(items,route){
           if(!alive()) return;
           for(var i=0;i<res.skipped;i++) skip("zipentry");
           (res.errors||[]).forEach(function(e){ errors.push(e); });
+          res.images.sort(function(a,b){ return compareNames(a.path||a.name,b.path||b.name); });
           var zipPlace=baseName(name).replace(/\.zip$/i,"");
           var chain=Promise.resolve(), n=0;
           res.images.forEach(function(im){
@@ -2334,14 +2389,19 @@ function parseMegaLink(raw){
 function collectMegaImages(root){
   var images=[], skipped=0;
   function walk(node,place){
-    (node.children||[]).forEach(function(child){
-      if(child.directory){
-        walk(child,child.name||place);
-      }else if(isImageName(child.name||"")){
+    /* natural filename order within the folder (direct images first,
+       then subfolders in name order), never MEGA metadata order */
+    var children=(node.children||[]).slice().sort(function(a,b){
+      return compareNames(a.name||"",b.name||"");
+    });
+    children.forEach(function(child){
+      if(child.directory) return;
+      if(isImageName(child.name||""))
         images.push({node:child,name:child.name,place:place||""});
-      }else{
-        skipped++;
-      }
+      else skipped++;
+    });
+    children.forEach(function(child){
+      if(child.directory) walk(child,child.name||place);
     });
   }
   if(root.directory) walk(root,root.name||"MEGA");
@@ -2563,7 +2623,7 @@ function updateMegaBadge(){
     if(megaBadgeTimer){ clearTimeout(megaBadgeTimer); megaBadgeTimer=null; }
     var agg=megaAggregate();
     var cancelling=!!(megaActiveJob&&megaActiveJob.cancelled);
-    badge.textContent=(cancelling?"ロード中止中 ":"ロード... ")+
+    badge.textContent=(cancelling?"ロード中止中 ":"ロード… ")+
       agg.done+"/"+agg.total+
       (agg.failed?" 失敗"+agg.failed:"")+
       (megaQueue.length?" 待ち"+megaQueue.length+"件":"");
@@ -2751,7 +2811,7 @@ function loadMegaTree(rawUrl){
   function bgNote(){
     if(!megaIsDownloading()) return "";
     var agg=megaAggregate();
-    return "（ロード... "+agg.done+"/"+agg.total+"）";
+    return "（ロード… "+agg.done+"/"+agg.total+"）";
   }
   loadMegajs().then(function(mega){
     if(megaTreeCancel) throw {megaCancelled:true};
@@ -2852,6 +2912,9 @@ function enqueueMegaFolder(sel,found){
     megaBadgeDoneText=""; megaBadgeDoneError=false;
     if(megaBadgeTimer){ clearTimeout(megaBadgeTimer); megaBadgeTimer=null; }
   }
+  /* Reserve import sequence numbers now, in sorted folder order, so
+     download completion order can never determine list order. */
+  job.images.forEach(function(im){ im.seq=nextImportSeq++; });
   megaQueue.push(job);
   updateMegaTreeActions();
   /* back to the camera preview immediately; the badge tracks progress */
@@ -2889,7 +2952,7 @@ function stepMegaJob(job){
       if(job.cancelled) return; /* in-flight image is dropped on cancel */
       var blob=new Blob([data],{type:mimeForName(im.name)});
       if(!blob.size) throw new Error("0バイトだったよ");
-      var ref=pushRef(blob,im.name,im.place);
+      var ref=pushRef(blob,im.name,im.place,im.seq);
       job.added++;
       /* progressive registration: place, sort order and the list all
          update per landed image, thumbnails queue as usual */
@@ -3439,6 +3502,12 @@ function updateLandscapeColumns(landscape){
     previewW=Math.max(160,previewW);
     var listW=gridW-railW-previewW;
     if(listW<minList) listW=minList;
+    /* list column 10% narrower than the measured width above; the
+       freed width goes to the preview column, capped at the exact
+       16:9 width for the row height so the frame stays flush with
+       no black side bars */
+    var transfer=Math.min(listW*0.1,Math.max(0,row1H*16/9-previewW));
+    if(transfer>0){ previewW+=transfer; listW-=transfer; }
     var next=listW.toFixed(1)+"px";
     if(cam.style.getPropertyValue("--list-col-w")!==next)
       cam.style.setProperty("--list-col-w",next);
@@ -3955,7 +4024,7 @@ $("torchBtn").addEventListener("click",function(){
   torchOn=!torchOn;
   track.applyConstraints({advanced:[{torch:torchOn}]}).then(function(){
     $("torchBtn").classList.toggle("on",torchOn);
-    $("torchBtn").textContent="ライト"+(torchOn?"✓":"");
+    $("torchBtn").textContent="ライト";
   }).catch(function(){ torchOn=!torchOn; toast("ライトを切り替えられなかったよ"); });
 });
 
@@ -4133,7 +4202,7 @@ frameEl.addEventListener("pointercancel",endPointer);
 var levelPermitted=false, levelListening=false;
 function syncLevelBtn(){
   $("levelBtn").classList.toggle("on",!!settings.level);
-  $("levelBtn").textContent="水平"+(settings.level?"✓":"");
+  $("levelBtn").textContent="水平";
   if(!settings.level) $("levelLine").style.display="none";
 }
 function onOrientation(e){
@@ -5231,7 +5300,7 @@ function restoreSession(){
       if(!meta||(!meta.refs.length&&!meta.unassigned.length)) return null;
       if(refs.length||unassignedShots.length) return null; /* already started */
       if(badge){
-        badge.textContent="ロード...";
+        badge.textContent="ロード…";
         badge.classList.remove("hidden","is-done","has-error");
       }
       var btx=db.transaction(["blobs"],"readonly");
