@@ -668,6 +668,41 @@
   .mega-saved-item .mega-saved-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mega-saved-item .mega-saved-date{display:block;font-size:11.5px;color:var(--sub);font-weight:600;margin-top:2px}
   .mega-saved-item .mega-saved-del{flex:0 0 auto;color:#fda4af}
+  /* MEGA folder tree: link step -> pick a folder -> import that folder.
+     The sheet takes a definite height while the tree is open so the
+     tree scrolls internally and the action bar stays pinned at the
+     bottom in both portrait (bottom sheet) and landscape (side sheet,
+     where top/bottom already stretch it). */
+  #megaSheet.tree-open{height:min(88%,700px)}
+  #camView.is-landscape #megaSheet.tree-open{height:auto}
+  #megaSheet .sheet-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+  #megaSheet.tree-open .sheet-body{overflow:hidden}
+  #megaTreeStep{display:flex;flex-direction:column;min-height:0;flex:1}
+  .mega-tree-head{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;min-width:0}
+  .mega-tree-head b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mega-tree-head .note{flex:0 0 auto}
+  #megaTree{flex:1;min-height:110px;overflow-y:auto;overscroll-behavior:contain;
+    touch-action:pan-x pan-y;border:1px solid var(--line);border-radius:12px;
+    background:var(--panel2);padding:6px}
+  .mega-tree-row{display:flex;align-items:stretch;gap:2px;margin:2px 0}
+  .mega-tree-toggle{flex:0 0 40px;min-height:52px;padding:0;border-color:transparent;
+    background:transparent;color:var(--sub);font-size:15px}
+  .mega-tree-toggle.spacer{visibility:hidden}
+  .mega-tree-select{flex:1;min-width:0;min-height:52px;text-align:left;display:flex;
+    align-items:center;gap:9px;padding:7px 10px;background:var(--panel);border-radius:10px}
+  .mega-tree-select .mega-folder-icon{flex:0 0 auto;color:var(--accent2);display:flex}
+  .mega-tree-text{flex:1;min-width:0}
+  .mega-tree-name{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mega-tree-count{display:block;font-size:11.5px;color:var(--sub);font-weight:600;margin-top:1px}
+  .mega-tree-check{flex:0 0 20px;text-align:center;color:var(--accent);font-weight:800}
+  .mega-tree-select.selected{border-color:var(--accent);background:#12242c;
+    box-shadow:inset 0 0 0 1px var(--accent)}
+  .mega-tree-select:disabled{opacity:.42;cursor:default}
+  .mega-tree-actions{display:flex;gap:8px;margin-top:10px}
+  .mega-tree-actions button{min-height:52px}
+  #megaImportBtn{flex:1;min-width:0;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+  .mega-status{margin:8px 0 0}
+  #megaTreeStep .mega-status{max-height:4.6em;overflow-y:auto}
   #camView.is-landscape .cam-top .import-direct{padding:6px 7px}
   /* the second import button takes the progress badge's room on a
      phone-width stage; the count also lives in the export sheet */
@@ -854,6 +889,32 @@
     padding-left:calc(8px + var(--sa-l) + 28px)}
   #camView.is-landscape:not(.rot-cw) .cam-main{padding-left:28px}
   #camView.is-landscape #opacityCtl{margin-left:auto}
+
+  /* ===== landscape: no black pillarbox beside the preview =====
+     The preview column used to take all leftover width, so when the
+     16:9 frame was height-limited it sat centred with black bars on
+     both sides. JS (syncLayout -> updateLandscapeColumns) now measures
+     the stage, top bar, tool bar and shutter rail, sizes the preview
+     column to the exact 16:9 width the available height implies
+     (never wider than the frame was before), and gives every freed
+     pixel to the anime list column via --list-col-w. The frame-wrap
+     side/top padding goes too, so the frame fills its column
+     edge-to-edge. Fallback (no JS measurement yet) is the old list
+     width. Portrait is untouched. */
+  #camView.is-landscape .cam-main{
+    grid-template-columns:
+      minmax(0,var(--list-col-w,calc(min(12.6%,96px) + var(--sa-l))))
+      minmax(0,1fr)
+      minmax(104px,calc(min(17%,140px) + var(--sa-r)))}
+  #camView.is-landscape .frame-wrap{padding:0}
+  /* wider list: thumbnails use the extra width, labels stay horizontal */
+  #camView.is-landscape .strip-thumb{max-width:150px}
+  #camView.is-landscape .strip-thumb .slabel{font-size:11.5px}
+  #camView.is-landscape .strip-empty{font-size:12.5px}
+  /* top-left second button is now the MEGA shared-link entry;
+     フォルダ/ZIP lives in the settings sheet (same id/behaviour) */
+  #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
+  #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
 </style>
 </head>
 <body>
@@ -861,10 +922,10 @@
 <section id="camView" class="open" aria-label="聖地重ね撮りカメラ">
   <div class="cam-top">
     <button type="button" class="primary import-direct" id="importFileBtn" title="MEGA／ファイルから画像・ZIPを複数選ぶ">ファイル</button>
-    <button type="button" class="import-direct" id="importFolderBtn" title="フォルダごと選ぶ">フォルダ</button>
+    <button type="button" class="import-direct" id="megaOpenBtn" title="MEGAの共有リンクを貼って、フォルダを選んで読み込む">MEGAリンク</button>
     <div class="t">
       <div class="l" id="camLabel">カメラのみ</div>
-      <div class="f" id="camFname">「ファイル」「フォルダ」からカットを選ぶと重ねて撮れるよ</div>
+      <div class="f" id="camFname">「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ</div>
     </div>
     <span class="badge" id="camProgress">撮影済み 0/0</span>
     <button type="button" id="exportBtn">書き出し</button>
@@ -991,22 +1052,12 @@
       MEGAからファイルを選ぶときはフォルダ名が渡らないことがあるので、先に場所名を入れておくのがおすすめ。</p>
       <div style="height:14px"></div>
       <label class="cap">読み込み（その他の方法・案内）</label>
-      <p class="note" style="margin:0 0 10px">左上の<b>「ファイル」</b>はMEGA／ファイルから画像・ZIPを複数選択、<b>「フォルダ」</b>はフォルダごと（iPhoneではZIP選択）だよ。どちらも1タップでピッカーが開くよ。写真から選びたいときだけ、ここのボタンを使ってね。</p>
+      <p class="note" style="margin:0 0 10px">左上の<b>「ファイル」</b>はMEGA／ファイルから画像・ZIPを複数選択、<b>「MEGAリンク」</b>は共有リンクを貼るとフォルダ一覧が出て、選んだフォルダを読み込む入口だよ。フォルダ／ZIPから読み込むときと、写真から選びたいときは、ここのボタンを使ってね。</p>
       <button type="button" class="sheet-big" id="pickPhotoBtn">写真から選ぶ</button>
       <p class="import-hint">「ファイル」でMEGAの場所フォルダを開くときは、右上「…」→「選択」→複数タップ→「開く」</p>
-      <label class="cap" for="megaLinkInput">MEGA共有リンクで読み込む（試作）</label>
-      <p class="note" style="margin:0 0 8px">MEGAアプリで場所フォルダの「…」→「リンクを共有」で作ったリンクを貼ると、フォルダの中の画像をまとめて読み込むよ（サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
-      <input type="text" id="megaLinkInput" placeholder="https://mega.nz/folder/…#…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
-      <div class="row" style="margin-top:8px">
-        <button type="button" class="primary grow" id="megaLinkBtn">共有リンクから読み込む</button>
-        <button type="button" class="warn hidden" id="megaCancelBtn">中止</button>
-      </div>
-      <div id="megaProgressWrap" class="hidden" style="margin-top:10px">
-        <div class="progress"><i id="megaProgressBar"></i></div>
-      </div>
-      <p class="note" id="megaStatus" role="status" style="margin:8px 0 0"></p>
-      <div id="megaSavedList" style="margin-top:10px"></div>
-      <p class="note" style="margin:0 0 12px">共有リンクは、<b>リンクを知っている人なら誰でもそのフォルダを見られる</b>よ。貼ったリンクは再読み込み用に<b>この端末の中だけ</b>に保存されるよ（上のリストから削除できるよ）。</p>
+      <label class="cap">フォルダ／ZIPで読み込む</label>
+      <p class="note" style="margin:0 0 8px">場所フォルダごと読み込む入口だよ。iPhoneではフォルダそのものは選べないので、場所フォルダをZIPにして選んでね（ZIPの中のフォルダ名が場所名になるよ）。PCではフォルダごと選べるよ。</p>
+      <button type="button" class="sheet-big" id="importFolderBtn" title="フォルダごと選ぶ">フォルダ</button>
       <label class="cap">並び順</label>
       <div class="seg" id="sortSeg">
         <button type="button" data-sort="episode">話数・時刻順</button>
@@ -1016,8 +1067,8 @@
       <p class="note" style="margin:8px 0 12px">アルバムの手動並び替え順そのものはiOSから取得できないため、アルバムの並び順に1枚ずつタップして選ぶと「読み込んだ順」でその順番になります。左の一覧と前へ／次へも選んだ順番になるよ。あとから追加で読み込んだ分は「読み込んだ順」の後ろに付くよ。</p>
       <p class="note warnbox" style="margin:0 0 12px">「開く」がグルグル回り続けるのは、まだダウンロードしていないファイルをMEGAから1枚ずつ取得していることが多いよ。
       <b>12枚くらいでも止まることがある</b>よ。先に<b>MEGAアプリで場所フォルダをダウンロード（オフライン保存）</b>してから選ぶと速いよ。
-      MEGAのフォルダごとなら、<b>ZIPでダウンロードして左上の「フォルダ/ZIP」</b>で選ぶか、上の<b>「MEGA共有リンク」</b>にフォルダの共有リンクを貼るのが確実だよ。</p>
-      <p class="note" style="margin:0 0 12px">iPhoneではフォルダそのものは選べないよ（ブラウザの仕様）。場所フォルダをZIPにして左上の「フォルダ/ZIP」で選ぶと、フォルダ名が場所名になるよ。PCの「フォルダ」はフォルダごと選べるよ。</p>
+      MEGAのフォルダごとなら、<b>ZIPでダウンロードして設定の「フォルダ/ZIP」</b>で選ぶか、左上の<b>「MEGAリンク」</b>にフォルダの共有リンクを貼るのが確実だよ。</p>
+      <p class="note" style="margin:0 0 12px">iPhoneではフォルダそのものは選べないよ（ブラウザの仕様）。場所フォルダをZIPにして設定の「フォルダ/ZIP」で選ぶと、フォルダ名が場所名になるよ。PCの設定の「フォルダ」はフォルダごと選べるよ。</p>
       <div id="importProgressWrap" class="hidden">
         <div class="progress"><i id="importProgressBar"></i></div>
       </div>
@@ -1031,7 +1082,7 @@
         <ol>
           <li>左上の「ファイル」を押す</li>
           <li>ファイルのブラウズ画面で「MEGA」を開く（見当たらないときは左上の「ブラウズ」から場所の一覧へ）</li>
-          <li>場所のフォルダを開いて、右上「…」→「選択」でアニメ画像を複数タップして「開く」を押す（未ダウンロードのファイルが多いと「開く」で止まりやすいので、先にMEGAアプリでダウンロードしておくか、「フォルダ/ZIP」で選んでね）</li>
+          <li>場所のフォルダを開いて、右上「…」→「選択」でアニメ画像を複数タップして「開く」を押す（未ダウンロードのファイルが多いと「開く」で止まりやすいので、先にMEGAアプリでダウンロードしておくか、設定の「フォルダ/ZIP」で選んでね）</li>
         </ol>
         <p class="note" style="margin:0">MEGAがファイルに出てこないときは、ファイルアプリで「…」→「編集」→ MEGAをオンにしてね。
         MEGAアプリのパスコードが有効だと、ファイルから開けないことがあるよ。そのときはMEGAアプリ側で一度開くか、パスコード設定を確認してね。</p>
@@ -1088,6 +1139,39 @@
       <p class="note warnbox" style="margin-top:14px">撮った写真はこのページを開いている間だけ保持されるよ。閉じたり再読み込みしたりする前に、必ず「書き出し」からZIPや共有で保存してね。
       画像はこの端末の中だけで扱い、どこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
+    </div>
+  </section>
+
+  <!-- MEGA shared-link sheet (opened from the top-left MEGAリンク button):
+       paste a link -> folder tree -> pick a folder -> import it -->
+  <section class="sheet" id="megaSheet" aria-label="MEGA共有リンク">
+    <div class="sheet-head"><b>MEGA共有リンク</b><button type="button" class="sheet-close" data-close>閉じる</button></div>
+    <div class="sheet-body">
+      <div id="megaLinkStep">
+        <label class="cap" for="megaLinkInput">MEGA共有リンクで読み込む（試作）</label>
+        <p class="note" style="margin:0 0 8px">MEGAアプリでフォルダの「…」→「リンクを共有」で作ったリンクを貼ると、<b>フォルダの一覧</b>が表示されるよ。読み込みたいフォルダを選んでから画像を読み込むよ（サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
+        <input type="text" id="megaLinkInput" placeholder="https://mega.nz/folder/…#…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="primary grow" id="megaLinkBtn">フォルダ一覧を表示</button>
+          <button type="button" class="warn hidden" id="megaCancelBtn">中止</button>
+        </div>
+        <p class="note mega-status" id="megaStatus" role="status"></p>
+        <div id="megaSavedList" style="margin-top:10px"></div>
+        <p class="note" style="margin:0 0 12px">共有リンクは、<b>リンクを知っている人なら誰でもそのフォルダを見られる</b>よ。貼ったリンクは再読み込み用に<b>この端末の中だけ</b>に保存されるよ（上のリストから削除できるよ）。</p>
+      </div>
+      <div id="megaTreeStep" class="hidden">
+        <div class="mega-tree-head"><b id="megaTreeTitle">フォルダ一覧</b><span class="note">読み込むフォルダを選んでね</span></div>
+        <div id="megaTree" role="tree" aria-label="MEGAのフォルダ一覧"></div>
+        <div id="megaProgressWrap" class="hidden" style="margin-top:10px">
+          <div class="progress"><i id="megaProgressBar"></i></div>
+        </div>
+        <p class="note mega-status" id="megaTreeStatus" role="status"></p>
+        <div class="mega-tree-actions">
+          <button type="button" id="megaTreeBackBtn">別のリンク</button>
+          <button type="button" class="warn hidden" id="megaTreeCancelBtn">中止</button>
+          <button type="button" class="primary" id="megaImportBtn" disabled>フォルダを選んでね</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1365,6 +1449,9 @@ function closeSheets(){
   document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("open")});
   $("sheetBackdrop").classList.add("hidden");
   $("panelBtn").setAttribute("aria-expanded","false");
+  /* a finished MEGA folder import defers its camera start until the
+     sheet actually closes (result stays visible in the sheet first) */
+  if(typeof megaAfterSheetClose==="function") megaAfterSheetClose();
 }
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",closeSheets);
@@ -1372,6 +1459,14 @@ document.querySelectorAll("[data-close]").forEach(function(b){
 $("sheetBackdrop").addEventListener("click",closeSheets);
 $("exportBtn").addEventListener("click",function(){openSheet("exportSheet")});
 $("settingsBtn").addEventListener("click",function(){openSheet("settingsSheet")});
+/* top-left MEGAリンク opens the shared-link paste sheet directly;
+   フォルダ/ZIP import lives in the settings sheet instead */
+$("megaOpenBtn").addEventListener("click",function(){
+  openSheet("megaSheet");
+  if(typeof renderMegaSaved==="function") renderMegaSaved();
+  /* reopen on whichever step was last shown (link paste or folder tree) */
+  if(typeof showMegaStep==="function") showMegaStep(megaStep||"link");
+});
 function updateEmptyState(){
   /* The camera preview is the default screen, loaded cuts or not:
      no startup file-selection screen, and the file-list column just
@@ -1879,12 +1974,14 @@ function pickWithRoute(route,inputId){
   updateDiagnostics();
   $(inputId).click();
 }
-/* Direct import from the top-left: one tap opens the picker, no sheet in
-   between. フォルダ uses webkitdirectory where supported; on iOS (and
-   anywhere folder picking is unsupported) it opens the ZIP picker
-   instead, since a ZIP of the place folder is the equivalent route, and
-   the label gains a small /ZIP note. input.click() stays synchronous
-   inside the tap (pickWithRoute), as host WebViews require. */
+/* Direct import: ファイル (top-left) opens the picker in one tap, no
+   sheet in between. フォルダ/ZIP now lives in the settings sheet and
+   uses webkitdirectory where supported; on iOS (and anywhere folder
+   picking is unsupported) it opens the ZIP picker instead, since a ZIP
+   of the place folder is the equivalent route, and the label gains a
+   small /ZIP note. The top-left second button is MEGAリンク, opening
+   the shared-link paste sheet. input.click() stays synchronous inside
+   the tap (pickWithRoute), as host WebViews require. */
 var canPickFolder=!isIOS&&("webkitdirectory" in document.createElement("input"));
 if(!canPickFolder){
   $("importFolderBtn").innerHTML='フォルダ<small class="btn-sub">/ZIP</small>';
@@ -1970,7 +2067,9 @@ dz.addEventListener("drop",function(e){
    handles MEGA's encryption; it is loaded lazily from CDN only when
    this import is used, so a CDN failure can never break the rest of
    the page (and the single-file GitHub Pages export stays one file).
-   Downloads run one file at a time to keep iPhone memory in check,
+   Flow: paste link -> load folder metadata only -> folder tree ->
+   user picks a folder -> only then images download. Downloads run
+   one file at a time to keep iPhone memory in check,
    and each blob registers through the same pushRef path as file/ZIP
    imports, so naming, sorting, places and lazy thumbnails match. */
 /* MEGA-LINK-START */
@@ -2032,6 +2131,42 @@ function collectMegaImages(root){
   else skipped++;
   return {images:images,skipped:skipped};
 }
+/* Folder-tree model for the picker step: one node per folder (a file
+   link becomes a single file node), with direct image count, total
+   image count including subfolders, and non-image count. Children are
+   sorted by name so place folders are easy to scan. No downloads here:
+   this only walks the already-loaded metadata tree. */
+function buildMegaFolderTree(root){
+  var nextId=1;
+  function build(node){
+    var model={id:nextId++,node:node,name:node.name||"",
+      isFile:!node.directory,children:[],direct:0,total:0,skipped:0};
+    if(!node.directory){
+      if(isImageName(node.name||"")){ model.direct=1; model.total=1; }
+      else model.skipped=1;
+      return model;
+    }
+    (node.children||[]).forEach(function(child){
+      if(child.directory){
+        var cm=build(child);
+        model.children.push(cm);
+        model.total+=cm.total; model.skipped+=cm.skipped;
+      }else if(isImageName(child.name||"")){
+        model.direct++; model.total++;
+      }else model.skipped++;
+    });
+    model.children.sort(function(a,b){
+      return String(a.name).localeCompare(String(b.name),"ja",{numeric:true});
+    });
+    return model;
+  }
+  return build(root);
+}
+function megaFolderCountText(model){
+  if(!model.total) return "画像なし";
+  if(model.direct===model.total) return "画像"+model.total+"枚";
+  return "画像"+model.direct+"枚（配下"+model.total+"枚）";
+}
 function megaErrorMessage(err){
   var msg=String((err&&err.message)||err||"");
   if(/EGOINGOVERQUOTA|EOVERQUOTA|bandwidth|quota|509/i.test(msg))
@@ -2076,11 +2211,17 @@ function loadMegajs(){
   return megaLibPromise;
 }
 function megaStatus(text,reveal){
-  var el=$("megaStatus");
-  el.textContent=text;
+  /* one status line per step (link paste / folder tree); write both so
+     whichever step is showing carries the current message */
+  var linkEl=$("megaStatus"), treeEl=$("megaTreeStatus");
+  linkEl.textContent=text;
+  treeEl.textContent=text;
   /* errors and the final summary sit below the button: bring them
      into view so the result is never hidden under the fold */
-  if(reveal&&el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+  if(reveal){
+    var el=$("megaTreeStep").classList.contains("hidden")?linkEl:treeEl;
+    if(el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+  }
 }
 function megaProgress(done,total){
   var wrap=$("megaProgressWrap");
@@ -2089,7 +2230,7 @@ function megaProgress(done,total){
   $("megaProgressBar").style.width=Math.round(done/total*100)+"%";
 }
 /* Saved links live only on this device (localStorage, same store the
-   settings already use): folder name + date, tap to re-import. */
+   settings already use): folder name + date, tap to show its tree. */
 var MEGA_LINKS_KEY="seichi-cam-mega-links";
 function megaSavedLinks(){
   try{
@@ -2108,7 +2249,7 @@ function renderMegaSaved(){
   box.innerHTML="";
   if(!list.length) return;
   var cap=document.createElement("label");
-  cap.className="cap"; cap.textContent="保存した共有リンク（この端末だけ・タップで再読み込み）";
+  cap.className="cap"; cap.textContent="保存した共有リンク（この端末だけ・タップでフォルダ一覧を表示）";
   box.appendChild(cap);
   list.forEach(function(entry){
     var row=document.createElement("div"); row.className="mega-saved-item";
@@ -2120,7 +2261,7 @@ function renderMegaSaved(){
       '</span><span class="mega-saved-date">'+esc(dateText)+'</span>';
     main.addEventListener("click",function(){
       $("megaLinkInput").value=entry.url;
-      importMegaLink(entry.url);
+      loadMegaTree(entry.url);
     });
     var del=document.createElement("button");
     del.type="button"; del.className="mega-saved-del"; del.textContent="削除";
@@ -2134,42 +2275,157 @@ function renderMegaSaved(){
     row.appendChild(main); row.appendChild(del); box.appendChild(row);
   });
 }
-function importMegaLink(rawUrl){
+/* Folder-tree step state. megaStep is which sheet step shows (link
+   paste or folder tree) so reopening the sheet lands back on the
+   tree; megaPhase is tree (picking) / downloading / done (result
+   shown, bottom button becomes 閉じる). */
+var megaStep="link";
+var megaPhase="tree";
+var megaTreeState=null; /* {parsed, model, selected} */
+var megaExpanded={};
+var megaPendingCamera=false;
+var megaCancelReject=null;
+function megaModelName(model){
+  return model.name||(model.isFile?"ファイル":"MEGAフォルダ");
+}
+function showMegaStep(step){
+  megaStep=(step==="tree"&&megaTreeState)?"tree":"link";
+  $("megaLinkStep").classList.toggle("hidden",megaStep!=="link");
+  $("megaTreeStep").classList.toggle("hidden",megaStep!=="tree");
+  $("megaSheet").classList.toggle("tree-open",megaStep==="tree");
+  if(megaStep==="tree") renderMegaTree();
+}
+function updateMegaTreeActions(){
+  var back=$("megaTreeBackBtn"), cancel=$("megaTreeCancelBtn"), btn=$("megaImportBtn");
+  var sel=megaTreeState&&megaTreeState.selected;
+  back.disabled=megaPhase==="downloading";
+  back.textContent=megaPhase==="done"?"別のフォルダを選ぶ":"別のリンク";
+  cancel.classList.toggle("hidden",megaPhase!=="downloading");
+  if(megaPhase==="downloading"){
+    btn.disabled=true; btn.textContent="ダウンロード中…";
+  }else if(megaPhase==="done"){
+    btn.disabled=false; btn.textContent="閉じる";
+  }else if(sel){
+    btn.disabled=false;
+    btn.textContent="「"+megaModelName(sel)+"」を読み込む（"+
+      (sel.direct===sel.total?sel.total+"枚":"配下"+sel.total+"枚")+"）";
+  }else{
+    btn.disabled=true; btn.textContent="フォルダを選んでね";
+  }
+}
+var MEGA_FOLDER_SVG='<svg width="22" height="18" viewBox="0 0 24 20" fill="none" aria-hidden="true"><path d="M2 4a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+function renderMegaTree(){
+  var box=$("megaTree");
+  if(!megaTreeState){ box.innerHTML=""; updateMegaTreeActions(); return; }
+  var scrollTop=box.scrollTop;
+  var active=document.activeElement;
+  var focusKey=(active&&box.contains(active))
+    ?active.getAttribute("data-mega-focus"):null;
+  box.innerHTML="";
+  $("megaTreeTitle").textContent="「"+megaModelName(megaTreeState.model)+"」の中身";
+  function addRow(model,depth){
+    var row=document.createElement("div");
+    row.className="mega-tree-row";
+    row.style.paddingLeft=(depth*18)+"px";
+    row.setAttribute("role","treeitem");
+    row.setAttribute("aria-level",String(depth+1));
+    if(model.children.length){
+      var expanded=!!megaExpanded[model.id];
+      var toggle=document.createElement("button");
+      toggle.type="button"; toggle.className="mega-tree-toggle";
+      toggle.textContent=expanded?"▾":"▸";
+      toggle.setAttribute("aria-expanded",expanded?"true":"false");
+      toggle.setAttribute("aria-label",
+        megaModelName(model)+"を"+(expanded?"閉じる":"開く"));
+      toggle.setAttribute("data-mega-focus","toggle-"+model.id);
+      toggle.addEventListener("click",function(){
+        megaExpanded[model.id]=!megaExpanded[model.id];
+        renderMegaTree();
+      });
+      row.appendChild(toggle);
+    }else{
+      var spacer=document.createElement("span");
+      spacer.className="mega-tree-toggle spacer";
+      spacer.setAttribute("aria-hidden","true");
+      row.appendChild(spacer);
+    }
+    var selected=megaTreeState.selected===model;
+    var sel=document.createElement("button");
+    sel.type="button";
+    sel.className="mega-tree-select"+(selected?" selected":"");
+    sel.disabled=!model.total||megaPhase==="downloading";
+    sel.setAttribute("aria-pressed",selected?"true":"false");
+    sel.setAttribute("data-mega-focus","select-"+model.id);
+    sel.innerHTML='<span class="mega-folder-icon">'+MEGA_FOLDER_SVG+'</span>'+
+      '<span class="mega-tree-text"><span class="mega-tree-name">'+
+      esc(megaModelName(model))+'</span><span class="mega-tree-count">'+
+      esc(megaFolderCountText(model))+'</span></span>'+
+      '<span class="mega-tree-check" aria-hidden="true">'+
+      (selected?"✓":"")+'</span>';
+    sel.addEventListener("click",function(){
+      megaTreeState.selected=model;
+      if(megaPhase==="done") megaPhase="tree";
+      renderMegaTree();
+      megaStatus("「"+megaModelName(model)+"」を選んだよ（"+
+        megaFolderCountText(model)+"）");
+    });
+    row.appendChild(sel);
+    box.appendChild(row);
+    if(megaExpanded[model.id])
+      model.children.forEach(function(child){ addRow(child,depth+1); });
+  }
+  addRow(megaTreeState.model,0);
+  box.scrollTop=scrollTop;
+  if(focusKey){
+    var again=box.querySelector('[data-mega-focus="'+focusKey+'"]');
+    if(again&&!again.disabled) again.focus({preventScroll:true});
+  }
+  updateMegaTreeActions();
+}
+/* Runs when any sheet closes: if a MEGA folder import finished while
+   its result was showing in the sheet, start the camera / jump to the
+   first unshot cut now (the old auto-close behaviour, deferred). */
+function megaAfterSheetClose(){
+  if(!megaPendingCamera) return;
+  megaPendingCamera=false;
+  if(!currentRef()||refs.indexOf(currentRef())<0){
+    var first=refs.filter(function(r){return !isDone(r)})[0]||refs[0];
+    if(first) openCamera(first.id);
+  }else if(!streamLive()&&!bgUrl){
+    startCamera();
+  }
+  renderList();
+}
+function cancelMega(){
+  megaCancel=true;
+  megaStatus("中止しているよ…"+
+    (megaPhase==="downloading"?"（今の1枚が終わったら止まるよ）":""));
+  if(megaCancelReject) megaCancelReject({megaCancelled:true});
+}
+/* Step 1: load only the folder metadata and show the tree.
+   No image downloads happen here. */
+function loadMegaTree(rawUrl){
   if(megaBusy||importing){
     megaStatus("ほかの読み込みが終わってから試してね");
     return;
   }
   var parsed;
   try{ parsed=parseMegaLink(rawUrl); }
-  catch(e){ megaStatus(e.message,true); return; }
+  catch(e){ showMegaStep("link"); megaStatus(e.message,true); return; }
   megaBusy=true; megaCancel=false;
   importing=true; setImportBusy(true);
+  showMegaStep("link");
   $("megaCancelBtn").classList.remove("hidden");
   megaProgress(0,0);
   megaStatus("MEGA読み込み部品を用意しているよ…");
-  var added=0, failed=0, errors=[], folderName="";
-  function finish(summary,keepOpen){
+  function finishLoad(){
     megaBusy=false; importing=false; setImportBusy(false);
     $("megaCancelBtn").classList.add("hidden");
-    megaProgress(0,0);
-    megaStatus(summary,true);
-    if(added){
-      syncPlaceAfterImport(); sortRefs(); renderList();
-      if(!keepOpen){
-        closeSheets();
-        if(!currentRef()||refs.indexOf(currentRef())<0){
-          var first=refs.filter(function(r){return !isDone(r)})[0]||refs[0];
-          openCamera(first.id);
-        }else if(!streamLive()&&!bgUrl){
-          startCamera();
-        }
-        renderList();
-      }
-    }
+    megaCancelReject=null;
   }
   loadMegajs().then(function(mega){
     if(megaCancel) throw {megaCancelled:true};
-    megaStatus("フォルダの中身を確認しているよ…");
+    megaStatus("フォルダの一覧を確認しているよ…（画像はまだダウンロードしないよ）");
     var root=mega.File.fromURL(parsed.megaUrl||parsed.url);
     return Promise.race([
       root.loadAttributes(),
@@ -2177,9 +2433,11 @@ function importMegaLink(rawUrl){
         setTimeout(function(){
           reject(new Error("MEGAからの応答が遅いよ。通信環境を確認してもう一度試してね"));
         },60000);
-      })
+      }),
+      new Promise(function(_,reject){ megaCancelReject=reject; })
     ]).then(function(loaded){ return loaded||root; });
   }).then(function(root){
+    if(megaCancel) throw {megaCancelled:true};
     if(parsed.subId&&root.nodeId!==parsed.subId){
       var sub=null;
       (function find(node){
@@ -2190,77 +2448,150 @@ function importMegaLink(rawUrl){
       if(!sub) throw new Error("リンク先のフォルダが見つからなかったよ。リンクを確認してね");
       root=sub;
     }
-    folderName=root.name||(parsed.kind==="folder"?"MEGAフォルダ":"");
-    var found=collectMegaImages(root);
-    if(!found.images.length){
-      finish("画像が入っていなかったよ"+
-        (found.skipped?"（画像以外 "+found.skipped+"件だけだったよ）":"")+
-        "。場所フォルダの共有リンクか確認してね",true);
-      return null;
+    var model=buildMegaFolderTree(root);
+    megaTreeState={parsed:parsed,model:model,selected:null};
+    megaExpanded={};
+    /* open the root, plus any single-child chain with no direct
+       images, so the first real choice is visible right away */
+    var chain=model;
+    while(chain){
+      megaExpanded[chain.id]=true;
+      chain=(chain.children.length===1&&!chain.direct)?chain.children[0]:null;
     }
-    var total=found.images.length, index=0;
-    megaStatus("「"+folderName+"」から "+total+"件をダウンロードするよ…");
-    function step(){
-      if(megaCancel||index>=total){
-        var reasons={};
-        if(found.skipped) reasons.nonimage=found.skipped;
-        if(failed) reasons.unreadable=failed;
-        recordImport("MEGA共有リンク",found.images.map(function(im){
-          return {file:{name:im.name,size:im.node.size||0,type:mimeForName(im.name)}};
-        }),added,found.skipped+failed,reasons,errors);
-        if(added&&folderName) saveMegaLink(parsed.url,folderName);
-        var summary=(megaCancel?"中止したよ。":"完了：")+"読み込み "+added+"件"+
-          (found.skipped?"／画像以外スキップ "+found.skipped+"件":"")+
-          (failed?"／失敗 "+failed+"件":"")+
-          (errors.length?" ／ "+errors.slice(0,3).join(" ／ "):"");
-        finish(summary,!!(failed||megaCancel));
-        return;
-      }
-      var im=found.images[index];
-      megaProgress(index,total);
-      megaStatus("ダウンロード中 "+(index+1)+"/"+total+"："+im.name);
-      return Promise.resolve()
-        .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
-        .then(function(data){
-          if(megaCancel) return;
-          var blob=new Blob([data],{type:mimeForName(im.name)});
-          if(!blob.size) throw new Error("0バイトだったよ");
-          pushRef(blob,im.name,im.place);
-          added++;
-        })
-        .catch(function(err){
-          if(megaCancel) return;
-          failed++;
-          errors.push(im.name+"："+megaErrorMessage(err));
-          /* quota / rate limit: the rest would fail the same way */
-          if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
-              .test(String((err&&err.message)||err))){
-            failed+=total-index-1;
-            index=total-1;
-          }
-        })
-        .then(function(){
-          index++;
-          megaProgress(Math.min(index,total),total);
-          return yieldMain();
-        })
-        .then(step);
+    /* nothing to choose (single folder/file): preselect it */
+    if(!model.children.length&&model.total) megaTreeState.selected=model;
+    megaPhase="tree";
+    /* the link is saved once its folder name is known, before any
+       image download, so it is there even if the user backs out */
+    saveMegaLink(parsed.url,megaModelName(model));
+    finishLoad();
+    showMegaStep("tree");
+    if(!model.total){
+      megaStatus("画像が入っていなかったよ"+
+        (model.skipped?"（画像以外 "+model.skipped+"件だけだったよ）":"")+
+        "。「別のリンク」で戻れるよ",true);
+    }else if(megaTreeState.selected){
+      megaStatus("「"+megaModelName(model)+"」を読み込む準備ができたよ（"+
+        megaFolderCountText(model)+"）");
+    }else{
+      megaStatus("読み込みたいフォルダを選んでね（全体で配下"+model.total+"枚）");
     }
-    return step();
   }).catch(function(err){
-    if(err&&err.megaCancelled){ finish("中止したよ",true); return; }
-    finish(megaErrorMessage(err),true);
+    finishLoad();
+    showMegaStep("link");
+    if(err&&err.megaCancelled){ megaStatus("中止したよ",true); return; }
+    megaStatus(megaErrorMessage(err),true);
   });
 }
+/* Step 2: download the selected folder (direct images take its name
+   as place; subfolder images take each subfolder name, as before). */
+function importSelectedMegaFolder(){
+  if(megaPhase==="done"){ closeSheets(); return; }
+  if(megaBusy||importing){
+    megaStatus("ほかの読み込みが終わってから試してね");
+    return;
+  }
+  var sel=megaTreeState&&megaTreeState.selected;
+  if(!sel||!sel.total){
+    megaStatus("読み込むフォルダを選んでね",true);
+    return;
+  }
+  var found=collectMegaImages(sel.node);
+  if(!found.images.length){
+    megaStatus("このフォルダには画像が入っていなかったよ",true);
+    return;
+  }
+  var folderName=megaModelName(sel);
+  var total=found.images.length, index=0;
+  var added=0, failed=0, errors=[];
+  megaBusy=true; megaCancel=false;
+  importing=true; setImportBusy(true);
+  megaPhase="downloading";
+  renderMegaTree();
+  megaProgress(0,total);
+  megaStatus("「"+folderName+"」から "+total+"件をダウンロードするよ…");
+  function finishDownload(summary){
+    megaBusy=false; importing=false; setImportBusy(false);
+    megaProgress(0,0);
+    if(added){
+      syncPlaceAfterImport(); sortRefs(); renderList();
+      megaPendingCamera=true;
+      megaPhase="done";
+    }else{
+      megaPhase="tree";
+    }
+    renderMegaTree();
+    megaStatus(summary,true);
+  }
+  function step(){
+    if(megaCancel||index>=total){
+      var reasons={};
+      if(found.skipped) reasons.nonimage=found.skipped;
+      if(failed) reasons.unreadable=failed;
+      recordImport("MEGA共有リンク",found.images.map(function(im){
+        return {file:{name:im.name,size:im.node.size||0,type:mimeForName(im.name)}};
+      }),added,found.skipped+failed,reasons,errors);
+      var summary=(megaCancel?"中止したよ。":"完了：")+
+        "「"+folderName+"」から読み込み "+added+"件"+
+        (found.skipped?"／画像以外スキップ "+found.skipped+"件":"")+
+        (failed?"／失敗 "+failed+"件":"")+
+        (errors.length?" ／ "+errors.slice(0,3).join(" ／ "):"")+
+        (added?"。別のフォルダも選べるよ":"");
+      finishDownload(summary);
+      return;
+    }
+    var im=found.images[index];
+    megaProgress(index,total);
+    megaStatus("ダウンロード中 "+(index+1)+"/"+total+"："+im.name);
+    return Promise.resolve()
+      .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
+      .then(function(data){
+        if(megaCancel) return;
+        var blob=new Blob([data],{type:mimeForName(im.name)});
+        if(!blob.size) throw new Error("0バイトだったよ");
+        pushRef(blob,im.name,im.place);
+        added++;
+      })
+      .catch(function(err){
+        if(megaCancel) return;
+        failed++;
+        errors.push(im.name+"："+megaErrorMessage(err));
+        /* quota / rate limit: the rest would fail the same way */
+        if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
+            .test(String((err&&err.message)||err))){
+          failed+=total-index-1;
+          index=total-1;
+        }
+      })
+      .then(function(){
+        index++;
+        megaProgress(Math.min(index,total),total);
+        return yieldMain();
+      })
+      .then(step);
+  }
+  step();
+}
 $("megaLinkBtn").addEventListener("click",function(){
-  importMegaLink($("megaLinkInput").value);
+  loadMegaTree($("megaLinkInput").value);
 });
 $("megaLinkInput").addEventListener("keydown",function(e){
-  if(e.key==="Enter"){ e.preventDefault(); importMegaLink($("megaLinkInput").value); }
+  if(e.key==="Enter"){ e.preventDefault(); loadMegaTree($("megaLinkInput").value); }
 });
-$("megaCancelBtn").addEventListener("click",function(){
-  megaCancel=true;
-  megaStatus("中止しているよ…（今の1枚が終わったら止まるよ）");
+$("megaCancelBtn").addEventListener("click",cancelMega);
+$("megaTreeCancelBtn").addEventListener("click",cancelMega);
+$("megaImportBtn").addEventListener("click",importSelectedMegaFolder);
+$("megaTreeBackBtn").addEventListener("click",function(){
+  if(megaPhase==="downloading") return;
+  if(megaPhase==="done"){
+    megaPhase="tree";
+    renderMegaTree();
+    megaStatus("読み込みたいフォルダを選んでね");
+    return;
+  }
+  showMegaStep("link");
+  renderMegaSaved();
+  megaStatus("");
 });
 renderMegaSaved();
 
@@ -2296,7 +2627,7 @@ function renderList(){
   strip.innerHTML="";
   var shown=refs.filter(function(r){return settings.filter!=="unshot"||!isDone(r)});
   if(!refs.length){
-    strip.innerHTML='<div class="strip-empty">カット未読み込み<br>左上の「ファイル」「フォルダ」から選んでね</div>';
+    strip.innerHTML='<div class="strip-empty">カット未読み込み<br>左上の「ファイル」「MEGAリンク」から選んでね</div>';
   }else if(!shown.length){
     strip.innerHTML='<div class="strip-empty">未撮影のカットはないよ。全部撮れたね。</div>';
   }
@@ -2632,6 +2963,54 @@ function viewportIsLandscape(){ var b=containerBox(); return b.w>b.h; }
 function effectiveRotate(){
   return (!viewportIsLandscape()&&rotateSetting()===1)?1:0;
 }
+/* Landscape columns: preview exactly 16:9 wide, list gets the rest.
+   Measured from the real stage (works for true landscape with
+   safe-area insets and for the host's manual-rotate stage alike):
+   row-1 height = stage height - top bar - tool-bar row (incl.
+   margins); the frame may be that tall, so its 16:9 width is
+   row1H*16/9, capped at the width it had before this change
+   (available column minus the old 8px+8px frame-wrap padding) so
+   the preview never grows at the list's expense. Everything left
+   after the shutter rail and that preview width goes to the anime
+   list column, so there are no black pillarbox bars beside the
+   frame. The rail track formula is unchanged, so its width/position
+   and safe-area handling are exactly as before. */
+function updateLandscapeColumns(landscape){
+  var cam=$("camView");
+  if(!landscape){ cam.style.removeProperty("--list-col-w"); return; }
+  try{
+    /* measure the rail at its formula width, not squeezed by a stale
+       list width from the previous orientation */
+    cam.style.removeProperty("--list-col-w");
+    var main=cam.querySelector(".cam-main");
+    var top=cam.querySelector(".cam-top");
+    var tool=$("toolBar"), rail=$("shutterArea"), strip=$("stripWrap");
+    var stageW=cam.clientWidth, stageH=cam.clientHeight;
+    if(!stageW||!stageH) return;
+    var mainStyle=getComputedStyle(main);
+    var padL=parseFloat(mainStyle.paddingLeft)||0;
+    var padR=parseFloat(mainStyle.paddingRight)||0;
+    var gridW=stageW-padL-padR;
+    var railW=rail.offsetWidth;
+    var toolStyle=getComputedStyle(tool);
+    var toolRowH=tool.offsetHeight+(parseFloat(toolStyle.marginTop)||0)+
+      (parseFloat(toolStyle.marginBottom)||0);
+    var row1H=stageH-top.offsetHeight-toolRowH;
+    if(gridW<=0||railW<=0||row1H<=0) return;
+    /* left safe-area inset, recovered from the list column's padding
+       (4px + inset in true landscape, plain 4px in manual rotate) */
+    var saL=Math.max(0,(parseFloat(getComputedStyle(strip).paddingLeft)||0)-4);
+    var minList=Math.max(72,Math.min(0.126*gridW,96))+saL;
+    var availCol=gridW-minList-railW;
+    var previewW=Math.min(row1H*16/9,availCol-16);
+    previewW=Math.max(160,previewW);
+    var listW=gridW-railW-previewW;
+    if(listW<minList) listW=minList;
+    var next=listW.toFixed(1)+"px";
+    if(cam.style.getPropertyValue("--list-col-w")!==next)
+      cam.style.setProperty("--list-col-w",next);
+  }catch(e){}
+}
 function syncLayout(){
   var box=containerBox();
   var trueLandscape=box.w>box.h;
@@ -2666,6 +3045,7 @@ function syncLayout(){
   document.body.classList.toggle("mode-host",mode==="host");
   document.body.classList.toggle("mode-standalone",mode==="standalone");
   document.body.classList.toggle("mode-browser",mode==="browser");
+  updateLandscapeColumns(landscape);
   updateVideoRotation();
   updateEmptyState();
   var rb=$("rotateBtn");
@@ -3566,7 +3946,7 @@ function updateCamTexts(){
   $("camProgress").textContent="撮影済み "+p.done+"/"+p.total;
   if(!r){
     $("camLabel").textContent=cameraOnly?"カメラのみ":"アニメカット未読み込み";
-    $("camFname").textContent=cameraOnly?"「ファイル」「フォルダ」からカットを選ぶと重ねて撮れるよ":"MEGAの場所フォルダから選んでね";
+    $("camFname").textContent=cameraOnly?"「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ":"MEGAの場所フォルダから選んでね";
     $("doneBtn").textContent="完了"; $("doneBtn").classList.remove("on"); $("doneBtn").disabled=true;
     $("deleteRefBtn").disabled=true;
     $("nextNameText").textContent="";
