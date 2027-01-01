@@ -662,6 +662,12 @@
   .cam-top .import-direct{flex:0 0 auto;white-space:nowrap;padding:8px 9px}
   #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   .btn-sub{font-size:10px;font-weight:700;opacity:.85}
+  /* MEGA shared-link import (settings sheet) */
+  .mega-saved-item{display:flex;gap:8px;align-items:stretch;margin:0 0 8px}
+  .mega-saved-item .mega-saved-main{flex:1;min-width:0;text-align:left}
+  .mega-saved-item .mega-saved-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mega-saved-item .mega-saved-date{display:block;font-size:11.5px;color:var(--sub);font-weight:600;margin-top:2px}
+  .mega-saved-item .mega-saved-del{flex:0 0 auto;color:#fda4af}
   #camView.is-landscape .cam-top .import-direct{padding:6px 7px}
   /* the second import button takes the progress badge's room on a
      phone-width stage; the count also lives in the export sheet */
@@ -988,6 +994,19 @@
       <p class="note" style="margin:0 0 10px">左上の<b>「ファイル」</b>はMEGA／ファイルから画像・ZIPを複数選択、<b>「フォルダ」</b>はフォルダごと（iPhoneではZIP選択）だよ。どちらも1タップでピッカーが開くよ。写真から選びたいときだけ、ここのボタンを使ってね。</p>
       <button type="button" class="sheet-big" id="pickPhotoBtn">写真から選ぶ</button>
       <p class="import-hint">「ファイル」でMEGAの場所フォルダを開くときは、右上「…」→「選択」→複数タップ→「開く」</p>
+      <label class="cap" for="megaLinkInput">MEGA共有リンクで読み込む（試作）</label>
+      <p class="note" style="margin:0 0 8px">MEGAアプリで場所フォルダの「…」→「リンクを共有」で作ったリンクを貼ると、フォルダの中の画像をまとめて読み込むよ（サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
+      <input type="text" id="megaLinkInput" placeholder="https://mega.nz/folder/…#…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="primary grow" id="megaLinkBtn">共有リンクから読み込む</button>
+        <button type="button" class="warn hidden" id="megaCancelBtn">中止</button>
+      </div>
+      <div id="megaProgressWrap" class="hidden" style="margin-top:10px">
+        <div class="progress"><i id="megaProgressBar"></i></div>
+      </div>
+      <p class="note" id="megaStatus" role="status" style="margin:8px 0 0"></p>
+      <div id="megaSavedList" style="margin-top:10px"></div>
+      <p class="note" style="margin:0 0 12px">共有リンクは、<b>リンクを知っている人なら誰でもそのフォルダを見られる</b>よ。貼ったリンクは再読み込み用に<b>この端末の中だけ</b>に保存されるよ（上のリストから削除できるよ）。</p>
       <label class="cap">並び順</label>
       <div class="seg" id="sortSeg">
         <button type="button" data-sort="episode">話数・時刻順</button>
@@ -997,7 +1016,7 @@
       <p class="note" style="margin:8px 0 12px">アルバムの手動並び替え順そのものはiOSから取得できないため、アルバムの並び順に1枚ずつタップして選ぶと「読み込んだ順」でその順番になります。左の一覧と前へ／次へも選んだ順番になるよ。あとから追加で読み込んだ分は「読み込んだ順」の後ろに付くよ。</p>
       <p class="note warnbox" style="margin:0 0 12px">「開く」がグルグル回り続けるのは、まだダウンロードしていないファイルをMEGAから1枚ずつ取得していることが多いよ。
       <b>12枚くらいでも止まることがある</b>よ。先に<b>MEGAアプリで場所フォルダをダウンロード（オフライン保存）</b>してから選ぶと速いよ。
-      MEGAのフォルダごとなら、<b>ZIPでダウンロードして左上の「フォルダ/ZIP」</b>で選ぶのが一番確実だよ。</p>
+      MEGAのフォルダごとなら、<b>ZIPでダウンロードして左上の「フォルダ/ZIP」</b>で選ぶか、上の<b>「MEGA共有リンク」</b>にフォルダの共有リンクを貼るのが確実だよ。</p>
       <p class="note" style="margin:0 0 12px">iPhoneではフォルダそのものは選べないよ（ブラウザの仕様）。場所フォルダをZIPにして左上の「フォルダ/ZIP」で選ぶと、フォルダ名が場所名になるよ。PCの「フォルダ」はフォルダごと選べるよ。</p>
       <div id="importProgressWrap" class="hidden">
         <div class="progress"><i id="importProgressBar"></i></div>
@@ -1631,7 +1650,7 @@ function syncPlaceAfterImport(){
   }
 }
 function setImportBusy(busy){
-  ["importFileBtn","importFolderBtn","pickPhotoBtn"].forEach(function(id){$(id).disabled=busy});
+  ["importFileBtn","importFolderBtn","pickPhotoBtn","megaLinkBtn"].forEach(function(id){$(id).disabled=busy});
   $("importResetBtn").classList.toggle("hidden",!busy);
 }
 $("importResetBtn").addEventListener("click",function(){
@@ -1944,6 +1963,306 @@ dz.addEventListener("drop",function(e){
     addImportItems(itemsFromFileList(dt.files),"ドラッグ＆ドロップ");
   }
 });
+
+/* ---------- import: MEGA shared folder link (prototype) ----------
+   No MEGA login/password anywhere: only a shared link (with its #key)
+   pasted by the user. The megajs browser build (UMD, global `mega`)
+   handles MEGA's encryption; it is loaded lazily from CDN only when
+   this import is used, so a CDN failure can never break the rest of
+   the page (and the single-file GitHub Pages export stays one file).
+   Downloads run one file at a time to keep iPhone memory in check,
+   and each blob registers through the same pushRef path as file/ZIP
+   imports, so naming, sorting, places and lazy thumbnails match. */
+/* MEGA-LINK-START */
+function parseMegaLink(raw){
+  var text=String(raw||"").trim();
+  if(!text) throw new Error("MEGAの共有リンクを貼ってね");
+  var m=text.match(/[a-z][a-z0-9+.-]*:\/\/[^\s<>"']+/i);
+  var urlText=(m?m[0]:text).replace(/[)\]、。]+$/,"");
+  var u;
+  try{ u=new URL(urlText); }
+  catch(e){ throw new Error("リンクの形が読み取れなかったよ。MEGAの共有リンクをそのまま貼ってね"); }
+  var host=u.hostname.toLowerCase().replace(/^www\./,"");
+  if(!/^mega\.(co\.)?nz$/.test(host))
+    throw new Error("MEGAのリンクじゃないみたいだよ（MEGAの共有リンクを貼ってね）");
+  var hash=u.hash||"";
+  /* legacy link shapes: hash is #F!<folderId>!<key> or #!<fileId>!<key> */
+  var legacy=hash.match(/^#(F)?!([^!]+)!([^!]+)/);
+  if(legacy){
+    if(!legacy[3]||legacy[3].length<20)
+      throw new Error("リンクの鍵（!の後ろ）が足りないみたいだよ。リンク全体を貼ってね");
+    return {url:urlText,kind:legacy[1]?"folder":"file",id:legacy[2]};
+  }
+  var pm=u.pathname.match(/^\/(folder|file)\/([^\/]+)/);
+  if(!pm)
+    throw new Error("フォルダかファイルの共有リンクを貼ってね（/folder/… の形だよ）");
+  var hashParts=hash.replace(/^#/,"").split("/");
+  var key=hashParts[0];
+  if(!key)
+    throw new Error("リンクの後ろの鍵（#以降）が足りないよ。#まで含んだリンク全体を貼ってね");
+  if(!/^[A-Za-z0-9_-]+$/.test(key)||key.length<20)
+    throw new Error("リンクの鍵（#以降）が途中で切れているみたいだよ。リンク全体を貼ってね");
+  /* A link into a subfolder/file looks like #<key>/folder/<subId>.
+     megajs cannot parse that suffix, so hand it the plain folder link
+     (megaUrl) and pick the sub-node out of the loaded tree instead. */
+  var subId=(hashParts[1]==="folder"||hashParts[1]==="file")&&hashParts[2]
+    ?hashParts[2]:null;
+  return {url:urlText,megaUrl:u.origin+u.pathname+"#"+key,
+    kind:pm[1],id:pm[2],subId:subId};
+}
+/* Walk a loaded MEGA node tree. Images directly in a folder take that
+   folder's name as their place; subfolders (any depth) use their
+   immediate parent folder name. Non-images are counted as skipped. */
+function collectMegaImages(root){
+  var images=[], skipped=0;
+  function walk(node,place){
+    (node.children||[]).forEach(function(child){
+      if(child.directory){
+        walk(child,child.name||place);
+      }else if(isImageName(child.name||"")){
+        images.push({node:child,name:child.name,place:place||""});
+      }else{
+        skipped++;
+      }
+    });
+  }
+  if(root.directory) walk(root,root.name||"MEGA");
+  else if(isImageName(root.name||""))
+    images.push({node:root,name:root.name,place:""});
+  else skipped++;
+  return {images:images,skipped:skipped};
+}
+function megaErrorMessage(err){
+  var msg=String((err&&err.message)||err||"");
+  if(/EGOINGOVERQUOTA|EOVERQUOTA|bandwidth|quota|509/i.test(msg))
+    return "MEGAの転送量の上限にかかったみたいだよ。しばらく待ってからもう一度試してね";
+  if(/ETOOMANY|rate|429/i.test(msg))
+    return "MEGA側でアクセスが制限されているみたいだよ。少し待ってからもう一度試してね";
+  if(/ENOENT|not found|-9\)/i.test(msg))
+    return "リンク先が見つからなかったよ。リンクが削除・期限切れになっていないか確認してね";
+  if(/EACCESS|-11\)/i.test(msg))
+    return "リンク先にアクセスできなかったよ。鍵が合っているか、パスワード付きリンクじゃないか確認してね";
+  if(/decrypt|attributes|key/i.test(msg))
+    return "復号できなかったよ。リンクの鍵（#以降）が合っているか確認してね";
+  if(/fetch|network|load failed|failed to fetch/i.test(msg))
+    return "ネットワークにつながらなかったよ。通信環境を確認してもう一度試してね";
+  return "読み込めなかったよ（"+(msg||"不明なエラー")+"）";
+}
+/* MEGA-LINK-END */
+var megaLibPromise=null, megaBusy=false, megaCancel=false;
+function loadMegajs(){
+  if(window.mega&&window.mega.File) return Promise.resolve(window.mega);
+  if(megaLibPromise) return megaLibPromise;
+  megaLibPromise=new Promise(function(resolve,reject){
+    var done=false;
+    var timer=setTimeout(function(){
+      if(done) return; done=true; megaLibPromise=null;
+      reject(new Error("MEGA読み込み部品（megajs）を読み込めなかったよ。通信環境を確認してもう一度試してね"));
+    },30000);
+    var sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/megajs@1.3.9/dist/main.browser-umd.js";
+    sc.onload=function(){
+      if(done) return; done=true; clearTimeout(timer);
+      if(window.mega&&window.mega.File) resolve(window.mega);
+      else{ megaLibPromise=null;
+        reject(new Error("MEGA読み込み部品（megajs）の形が想定と違ったよ")); }
+    };
+    sc.onerror=function(){
+      if(done) return; done=true; clearTimeout(timer); megaLibPromise=null;
+      reject(new Error("MEGA読み込み部品（megajs）を読み込めなかったよ。通信環境を確認してもう一度試してね"));
+    };
+    document.head.appendChild(sc);
+  });
+  return megaLibPromise;
+}
+function megaStatus(text,reveal){
+  var el=$("megaStatus");
+  el.textContent=text;
+  /* errors and the final summary sit below the button: bring them
+     into view so the result is never hidden under the fold */
+  if(reveal&&el.scrollIntoView) el.scrollIntoView({block:"nearest"});
+}
+function megaProgress(done,total){
+  var wrap=$("megaProgressWrap");
+  if(!total){ wrap.classList.add("hidden"); return; }
+  wrap.classList.remove("hidden");
+  $("megaProgressBar").style.width=Math.round(done/total*100)+"%";
+}
+/* Saved links live only on this device (localStorage, same store the
+   settings already use): folder name + date, tap to re-import. */
+var MEGA_LINKS_KEY="seichi-cam-mega-links";
+function megaSavedLinks(){
+  try{
+    var list=JSON.parse(localStorage.getItem(MEGA_LINKS_KEY)||"[]");
+    return Array.isArray(list)?list.filter(function(x){return x&&x.url}):[];
+  }catch(e){ return []; }
+}
+function saveMegaLink(url,name){
+  var list=megaSavedLinks().filter(function(x){return x.url!==url});
+  list.unshift({url:url,name:name||"MEGAフォルダ",at:Date.now()});
+  try{ localStorage.setItem(MEGA_LINKS_KEY,JSON.stringify(list.slice(0,10))); }catch(e){}
+  renderMegaSaved();
+}
+function renderMegaSaved(){
+  var box=$("megaSavedList"), list=megaSavedLinks();
+  box.innerHTML="";
+  if(!list.length) return;
+  var cap=document.createElement("label");
+  cap.className="cap"; cap.textContent="保存した共有リンク（この端末だけ・タップで再読み込み）";
+  box.appendChild(cap);
+  list.forEach(function(entry){
+    var row=document.createElement("div"); row.className="mega-saved-item";
+    var d=new Date(entry.at||0);
+    var dateText=isNaN(d.getTime())?"":d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();
+    var main=document.createElement("button");
+    main.type="button"; main.className="mega-saved-main";
+    main.innerHTML='<span class="mega-saved-name">'+esc(entry.name||"MEGAフォルダ")+
+      '</span><span class="mega-saved-date">'+esc(dateText)+'</span>';
+    main.addEventListener("click",function(){
+      $("megaLinkInput").value=entry.url;
+      importMegaLink(entry.url);
+    });
+    var del=document.createElement("button");
+    del.type="button"; del.className="mega-saved-del"; del.textContent="削除";
+    del.setAttribute("aria-label",(entry.name||"MEGAフォルダ")+"の保存リンクを削除");
+    del.addEventListener("click",function(){
+      var rest=megaSavedLinks().filter(function(x){return x.url!==entry.url});
+      try{ localStorage.setItem(MEGA_LINKS_KEY,JSON.stringify(rest)); }catch(e){}
+      renderMegaSaved();
+      megaStatus("保存したリンクを削除したよ");
+    });
+    row.appendChild(main); row.appendChild(del); box.appendChild(row);
+  });
+}
+function importMegaLink(rawUrl){
+  if(megaBusy||importing){
+    megaStatus("ほかの読み込みが終わってから試してね");
+    return;
+  }
+  var parsed;
+  try{ parsed=parseMegaLink(rawUrl); }
+  catch(e){ megaStatus(e.message,true); return; }
+  megaBusy=true; megaCancel=false;
+  importing=true; setImportBusy(true);
+  $("megaCancelBtn").classList.remove("hidden");
+  megaProgress(0,0);
+  megaStatus("MEGA読み込み部品を用意しているよ…");
+  var added=0, failed=0, errors=[], folderName="";
+  function finish(summary,keepOpen){
+    megaBusy=false; importing=false; setImportBusy(false);
+    $("megaCancelBtn").classList.add("hidden");
+    megaProgress(0,0);
+    megaStatus(summary,true);
+    if(added){
+      syncPlaceAfterImport(); sortRefs(); renderList();
+      if(!keepOpen){
+        closeSheets();
+        if(!currentRef()||refs.indexOf(currentRef())<0){
+          var first=refs.filter(function(r){return !isDone(r)})[0]||refs[0];
+          openCamera(first.id);
+        }else if(!streamLive()&&!bgUrl){
+          startCamera();
+        }
+        renderList();
+      }
+    }
+  }
+  loadMegajs().then(function(mega){
+    if(megaCancel) throw {megaCancelled:true};
+    megaStatus("フォルダの中身を確認しているよ…");
+    var root=mega.File.fromURL(parsed.megaUrl||parsed.url);
+    return Promise.race([
+      root.loadAttributes(),
+      new Promise(function(_,reject){
+        setTimeout(function(){
+          reject(new Error("MEGAからの応答が遅いよ。通信環境を確認してもう一度試してね"));
+        },60000);
+      })
+    ]).then(function(loaded){ return loaded||root; });
+  }).then(function(root){
+    if(parsed.subId&&root.nodeId!==parsed.subId){
+      var sub=null;
+      (function find(node){
+        if(sub||!node) return;
+        if(node.nodeId===parsed.subId){ sub=node; return; }
+        (node.children||[]).forEach(find);
+      })(root);
+      if(!sub) throw new Error("リンク先のフォルダが見つからなかったよ。リンクを確認してね");
+      root=sub;
+    }
+    folderName=root.name||(parsed.kind==="folder"?"MEGAフォルダ":"");
+    var found=collectMegaImages(root);
+    if(!found.images.length){
+      finish("画像が入っていなかったよ"+
+        (found.skipped?"（画像以外 "+found.skipped+"件だけだったよ）":"")+
+        "。場所フォルダの共有リンクか確認してね",true);
+      return null;
+    }
+    var total=found.images.length, index=0;
+    megaStatus("「"+folderName+"」から "+total+"件をダウンロードするよ…");
+    function step(){
+      if(megaCancel||index>=total){
+        var reasons={};
+        if(found.skipped) reasons.nonimage=found.skipped;
+        if(failed) reasons.unreadable=failed;
+        recordImport("MEGA共有リンク",found.images.map(function(im){
+          return {file:{name:im.name,size:im.node.size||0,type:mimeForName(im.name)}};
+        }),added,found.skipped+failed,reasons,errors);
+        if(added&&folderName) saveMegaLink(parsed.url,folderName);
+        var summary=(megaCancel?"中止したよ。":"完了：")+"読み込み "+added+"件"+
+          (found.skipped?"／画像以外スキップ "+found.skipped+"件":"")+
+          (failed?"／失敗 "+failed+"件":"")+
+          (errors.length?" ／ "+errors.slice(0,3).join(" ／ "):"");
+        finish(summary,!!(failed||megaCancel));
+        return;
+      }
+      var im=found.images[index];
+      megaProgress(index,total);
+      megaStatus("ダウンロード中 "+(index+1)+"/"+total+"："+im.name);
+      return Promise.resolve()
+        .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
+        .then(function(data){
+          if(megaCancel) return;
+          var blob=new Blob([data],{type:mimeForName(im.name)});
+          if(!blob.size) throw new Error("0バイトだったよ");
+          pushRef(blob,im.name,im.place);
+          added++;
+        })
+        .catch(function(err){
+          if(megaCancel) return;
+          failed++;
+          errors.push(im.name+"："+megaErrorMessage(err));
+          /* quota / rate limit: the rest would fail the same way */
+          if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
+              .test(String((err&&err.message)||err))){
+            failed+=total-index-1;
+            index=total-1;
+          }
+        })
+        .then(function(){
+          index++;
+          megaProgress(Math.min(index,total),total);
+          return yieldMain();
+        })
+        .then(step);
+    }
+    return step();
+  }).catch(function(err){
+    if(err&&err.megaCancelled){ finish("中止したよ",true); return; }
+    finish(megaErrorMessage(err),true);
+  });
+}
+$("megaLinkBtn").addEventListener("click",function(){
+  importMegaLink($("megaLinkInput").value);
+});
+$("megaLinkInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ e.preventDefault(); importMegaLink($("megaLinkInput").value); }
+});
+$("megaCancelBtn").addEventListener("click",function(){
+  megaCancel=true;
+  megaStatus("中止しているよ…（今の1枚が終わったら止まるよ）");
+});
+renderMegaSaved();
 
 /* ---------- list rendering ---------- */
 function deleteRef(r){
