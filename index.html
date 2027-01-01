@@ -36,8 +36,12 @@
   button.warn{background:#3a2430;color:#fda4af;border-color:#5b3140}
   button.on{background:var(--accent);color:#06202a;border-color:transparent}
   button:disabled{opacity:.4;cursor:default;transform:none}
-  input[type=text]{min-height:44px;background:var(--panel);border:1px solid var(--line);
+  input[type=text],input[type=email],input[type=password]{min-height:44px;background:var(--panel);border:1px solid var(--line);
     border-radius:12px;padding:10px 12px;width:100%}
+  .check-row{display:flex;gap:10px;align-items:center;min-height:44px;
+    font-size:14px;font-weight:600;cursor:pointer}
+  .check-row input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--accent)}
+  #megaSyncStatus{margin:8px 0 0;font-weight:700;color:var(--text)}
   input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
   select{min-height:44px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px;max-width:100%}
   .wrap{max-width:980px;margin:0 auto;padding:16px 14px 40px}
@@ -1398,12 +1402,39 @@
       </div>
       <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
       <div style="height:14px"></div>
+      <label class="cap">MEGAクラウド同期（完了／未完了）</label>
+      <p class="note" id="megaSyncStatus" role="status">未ログイン</p>
+      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（MEGAの「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。共有リンクの読み込みはログインなしのまま使えるよ。</p>
+      <div id="megaSyncLoggedOut">
+        <label class="cap" for="megaSyncEmail">MEGAのメールアドレス</label>
+        <input type="email" id="megaSyncEmail" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
+        <div style="height:10px"></div>
+        <label class="cap" for="megaSyncPassword">MEGAのパスワード</label>
+        <input type="password" id="megaSyncPassword" placeholder="パスワード（保存しません）" autocomplete="current-password">
+        <div style="height:10px"></div>
+        <label class="cap" for="megaSyncCode">2段階認証コード（設定している人だけ）</label>
+        <input type="text" id="megaSyncCode" placeholder="6桁コード（保存しません）" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric">
+        <div style="height:10px"></div>
+        <button type="button" class="primary sheet-big" id="megaSyncLoginBtn">MEGAにログインして同期</button>
+      </div>
+      <div id="megaSyncLoggedIn" class="hidden">
+        <p class="note" id="megaSyncAccount" style="margin:0 0 10px"></p>
+        <div class="row">
+          <button type="button" class="primary grow" id="megaSyncNowBtn">今すぐ同期</button>
+          <button type="button" class="warn" id="megaSyncLogoutBtn">ログアウト</button>
+        </div>
+      </div>
+      <label class="check-row" for="megaSyncRemember"><input type="checkbox" id="megaSyncRemember" checked aria-label="ログイン状態をこの端末に保存">ログイン状態をこの端末に保存</label>
+      <p class="note" style="margin:0">保存するのはセッション情報だけで、パスワードは保存しません。ログアウトすると消えます。オフにすると、閉じるたびに再ログインが必要だよ。</p>
+      <div style="height:14px"></div>
       <label class="cap">保存データ（この端末の中だけ）</label>
-      <p class="note" id="persistNote" style="margin:0 0 8px">読み込んだカットと撮った実写はこの端末の中に保存されて、閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。</p>
+      <p class="note" id="persistNote" style="margin:0 0 8px">読み込んだカットと撮った実写はこの端末の中に保存されて、閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるけど、完了／未完了は残るよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。</p>
       <button type="button" class="warn sheet-big" id="clearSavedBtn">保存データを消す</button>
+      <p class="note" id="doneStateNote" style="margin:10px 0 8px">完了状態の保存：確認中…</p>
+      <button type="button" class="warn sheet-big" id="clearDoneBtn">完了状態を消す</button>
       <p class="note" id="cacheNote" style="margin:10px 0 8px">画像キャッシュ：確認中…</p>
       <button type="button" class="warn sheet-big" id="clearCacheBtn">キャッシュを消す</button>
-      <p class="note warnbox" style="margin-top:14px">保存はこの端末の中だけだよ。大事な写真は「書き出し」からZIPや共有でも保存してね。
+      <p class="note warnbox" style="margin-top:14px">カットと実写の保存はこの端末の中だけだよ（MEGA同期がオンのときだけ、完了／未完了の記録がMEGAクラウドにも保存されるよ）。大事な写真は「書き出し」からZIPや共有でも保存してね。
       画像はどこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
     </div>
@@ -1545,7 +1576,7 @@ var $=function(id){return document.getElementById(id)};
    really rotates there, so the layout must follow the device, and a
    saved host setting can never force pseudo-landscape on a GitHub /
    home-screen first launch. */
-var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く"};
+var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く",megaSyncRemember:true};
 var settingsMigrated=false;
 try{
   var saved=JSON.parse(localStorage.getItem("seichi-cam-settings")||"{}");
@@ -2060,9 +2091,18 @@ function fmtClock(d){
   return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());
 }
 function yieldMain(){ return new Promise(function(r){ setTimeout(r,0); }); }
-function pushRef(blob,name,place,presetSeq,title){
+function pushRef(blob,name,place,presetSeq,title,identity){
+  identity=identity||{};
+  /* done state is keyed by stable file identity (MEGA node id, else
+     place+filename+size) in its own store, so a cut marked 完了 in a
+     folder that was later replaced comes back 完了 when the same
+     folder is imported again */
+  var keys=doneKeysFor(name,place||"",identity.size||blob.size||0,
+    identity.megaId||"");
   var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
-    title:fileTitle(name,title),parsed:parseName(name),shots:[],done:false,edgeUrl:null,
+    title:fileTitle(name,title),parsed:parseName(name),shots:[],
+    done:doneStateHas(keys),doneKeys:keys,megaId:identity.megaId||"",
+    edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
   refs.push(ref);
   return ref;
@@ -2243,7 +2283,7 @@ function addImportItems(items,route){
     if(refs.some(function(r){return r.name===name&&(r.place||"")===(place||"")})){
       skip("duplicate"); return;
     }
-    pushRef(blob,name,place,null,title); added++;
+    pushRef(blob,name,place,null,title,{size:blob.size}); added++;
     cachePut(cacheKeyForFile(name,blob.size,place),blob,name);
   }
   function processItem(item){
@@ -2433,8 +2473,9 @@ dz.addEventListener("drop",function(e){
 });
 
 /* ---------- import: MEGA shared folder link (prototype) ----------
-   No MEGA login/password anywhere: only a shared link (with its #key)
-   pasted by the user. The megajs browser build (UMD, global `mega`)
+   This import needs no MEGA login: only a shared link (with its #key)
+   pasted by the user. (Account login exists separately, in 設定，
+   for 完了／未完了 cloud sync only.) The megajs browser build (UMD, global `mega`)
    handles MEGA's encryption; it is loaded lazily from CDN only when
    this import is used, so a CDN failure can never break the rest of
    the page (and the single-file GitHub Pages export stays one file).
@@ -3129,7 +3170,9 @@ function runMegaJob(job){
         if(job.cancelled) return; /* in-flight image is dropped on cancel */
         if(blob.type!==mimeForName(im.name))
           blob=blob.slice(0,blob.size,mimeForName(im.name));
-        var ref=pushRef(blob,im.name,im.place,im.seq,im.title);
+        var ref=pushRef(blob,im.name,im.place,im.seq,im.title,{
+          megaId:(im.node&&(im.node.nodeId||im.node.h))||"",
+          size:(im.node&&im.node.size)||blob.size});
         job.added++;
         job.landed[idx]=ref;
         /* progressive registration: place, sort order and the list all
@@ -4663,6 +4706,8 @@ function buildDiagnostics(){
   }else{
     lines.push("最後の読み込み: なし");
   }
+  lines.push("MEGA同期: "+megaSyncDiagText()+
+    " 完了状態="+doneStateCount()+"件");
   lines.push("並び順: "+settings.sortMode+" カット="+refs.length+
     " 次の読み込み番号="+nextImportSeq);
   lines.push("純正カメラ: 16:9クロップ="+(settings.nativeCrop?"ON":"OFF")+
@@ -4822,7 +4867,8 @@ $("gridBtn").addEventListener("click",function(){
 });
 $("doneBtn").addEventListener("click",function(){
   var r=currentRef(); if(!r) return;
-  r.done=!r.done; updateCamTexts(); renderList(); toast(r.done?"完了にしたよ":"完了を取り消したよ");
+  markRefDone(r,!r.done);
+  updateCamTexts(); renderList(); toast(r.done?"完了にしたよ":"完了を取り消したよ");
 });
 
 /* ---------- camera texts / navigation ---------- */
@@ -4971,7 +5017,8 @@ function capture(){
       w:sw,h:sh,at:new Date(),zoom:currentZoom(),lens:lensLabel(),
       rep:isFirstFrame,
       gps:(gpsOn&&gpsPos)?{lat:gpsPos.lat,lon:gpsPos.lon}:null};
-    if(r) r.shots.push(shot); else unassignedShots.push(shot);
+    if(r){ r.shots.push(shot); markRefDone(r,true); }
+    else unassignedShots.push(shot);
     lastShot={refId:r?r.id:null,shotId:shot.id};
     updateCamTexts(); renderCamShots(); updateLastShot(); updateDiagnostics(); renderList();
     openReview(r?r.id:null,shot.id,true);
@@ -5114,7 +5161,7 @@ function addNativePhoto(file){
         w:rect.w,h:rect.h,at:new Date(),zoom:null,lens:"純正カメラ",
         rep:isFirstFrame,
         gps:(gpsOn&&gpsPos)?{lat:gpsPos.lat,lon:gpsPos.lon}:null};
-      r.shots.push(shot);
+      r.shots.push(shot); markRefDone(r,true);
       if(wideBlob){
         r.shots.push({id:uid++,blob:wideBlob,url:URL.createObjectURL(wideBlob),kind:"wide",
           w:dec.w,h:dec.h,at:new Date(),zoom:null,lens:"純正カメラ",rep:false,
@@ -5133,7 +5180,7 @@ function addNativePhoto(file){
     var shot={id:uid++,blob:file,url:URL.createObjectURL(file),kind:"frame",
       w:0,h:0,at:new Date(),zoom:null,lens:"純正カメラ",rep:isFirstFrame,
       gps:(gpsOn&&gpsPos)?{lat:gpsPos.lat,lon:gpsPos.lon}:null};
-    r.shots.push(shot);
+    r.shots.push(shot); markRefDone(r,true);
     lastShot={refId:r.id,shotId:shot.id};
     updateCamTexts(); renderCamShots(); updateLastShot(); renderList();
     openReview(r.id,shot.id,true);
@@ -5266,7 +5313,7 @@ $("revRepBtn").addEventListener("click",function(){
 });
 $("revDoneBtn").addEventListener("click",function(){
   var f=findShot(reviewRefId,reviewShotId); if(!f) return;
-  f.ref.done=true; schedulePersist(); openReview(reviewRefId,reviewShotId,false);
+  markRefDone(f.ref,true); schedulePersist(); openReview(reviewRefId,reviewShotId,false);
 });
 $("revDeleteBtn").addEventListener("click",function(){
   var f=findShot(reviewRefId,reviewShotId); if(!f) return;
@@ -5497,8 +5544,8 @@ var persistSaving=false, persistAgain=false, persistError=false,
     persistDirty=false, persistRequested=false;
 var savedBlobKeys={}, savedKeysKnown=false, idbPromise=null;
 var PERSIST_NOTE_BASE="読み込んだカットと撮った実写はこの端末の中に保存されて、"+
-  "閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるよ。"+
-  "ブラウザとホーム画面では保存場所が分かれることがあるよ。";
+  "閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるけど、"+
+  "完了／未完了は残るよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。";
 var lastPersistSavedAt=0;
 function updatePersistNote(status){
   var el=$("persistNote"); if(!el) return;
@@ -5521,15 +5568,18 @@ function idbOpen(){
   if(idbPromise) return idbPromise;
   idbPromise=new Promise(function(resolve,reject){
     if(!window.indexedDB){ reject(new Error("IndexedDBなし")); return; }
-    var req=indexedDB.open("seichi-camera",2);
+    var req=indexedDB.open("seichi-camera",3);
     req.onupgradeneeded=function(){
       var db=req.result;
-      ["meta","blobs","cache","cacheMeta"].forEach(function(name){
+      ["meta","blobs","cache","cacheMeta","doneState"].forEach(function(name){
         if(!db.objectStoreNames.contains(name)) db.createObjectStore(name);
       });
     };
     req.onsuccess=function(){ resolve(req.result); };
     req.onerror=function(){ reject(req.error||new Error("IndexedDBを開けなかった")); };
+    /* an older tab still holding v2 blocks the upgrade: fail this
+       attempt (idbPromise resets for a later retry) instead of hanging */
+    req.onblocked=function(){ reject(new Error("IndexedDBの更新が止まっているよ")); };
   });
   idbPromise.catch(function(){ idbPromise=null; });
   return idbPromise;
@@ -5572,7 +5622,9 @@ function sessionSnapshot(){
     refs:refs.map(function(r){
       blobs["r"+r.id]=storableBlob(r.file);
       return {id:r.id,seq:r.seq,name:r.name,place:r.place||"",
-        title:r.title||"",done:!!r.done,shots:r.shots.map(function(s){
+        title:r.title||"",done:!!r.done,
+        doneKeys:doneKeysForRef(r),megaId:r.megaId||"",
+        shots:r.shots.map(function(s){
           blobs["s"+s.id]=storableBlob(s.blob); return shotMeta(s);
         })};
     }),
@@ -5657,7 +5709,9 @@ document.addEventListener("visibilitychange",function(){
 });
 window.addEventListener("pagehide",flushPersist);
 /* Clear the whole session (list, shots, selection, persisted copy).
-   Used on every folder import and by the settings 保存データを消す button. */
+   Used on every folder import and by the settings 保存データを消す button.
+   The done-state store and the image cache are NOT touched: 完了／未完了
+   survives folder changes and comes back on re-import. */
 function resetSession(){
   refs.forEach(function(r){
     URL.revokeObjectURL(r.url);
@@ -5694,7 +5748,7 @@ $("clearSavedBtn").addEventListener("click",function(){
   clearSavedArmed=false; btn.textContent="保存データを消す";
   currentFolderKey=null;
   resetSession();
-  toast("保存データを消したよ");
+  toast("保存データを消したよ（完了状態は残るよ）");
 });
 function restoreSession(){
   if(!window.indexedDB){
@@ -5740,12 +5794,19 @@ function restoreSession(){
       if(!blob) return;
       if(m.id>maxId) maxId=m.id;
       if((m.seq||0)>maxSeq) maxSeq=m.seq;
+      var shots=m.shots.map(reviveShot).filter(Boolean);
+      var keys=(m.doneKeys&&m.doneKeys.length)?m.doneKeys
+        :doneKeysFor(m.name,m.place||"",blob.size||0,m.megaId||"");
       restoredRefs.push({id:m.id,seq:m.seq||0,file:blob,
         url:URL.createObjectURL(blob),name:m.name,place:m.place||"",
         title:fileTitle(m.name,m.title),
         parsed:parseName(m.name),
-        shots:m.shots.map(reviveShot).filter(Boolean),
-        done:!!m.done,edgeUrl:null,
+        shots:shots,
+        /* a shot counts as 完了 even in sessions saved before the
+           done-state store existed; the store (loaded in parallel)
+           also re-applies via applyDoneStateToRefs */
+        done:!!m.done||shots.length>0||doneStateHas(keys),
+        doneKeys:keys,megaId:m.megaId||"",edgeUrl:null,
         thumbUrl:null,thumbQueued:false,thumbFailed:false});
     });
     refs=restoredRefs;
@@ -5795,6 +5856,842 @@ function restoreSession(){
     }
   });
 }
+
+/* ---------- done-state persistence (IndexedDB, separate store) ----------
+   完了／未完了 lives apart from the session and the image cache, so
+   importing another folder (resetSession), clearing the cache, or
+   evicting cached blobs never erases it. A cut is identified by
+   stable keys: MEGA node id when available, else place+filename
+   (plus size when known); every alias key is stored so the same cut
+   matches whether it returns via MEGA, ZIP, folder, or file pick.
+   Every toggle / capture writes immediately (task-kill safe), and
+   pushRef applies the saved state as each cut registers, so the
+   撮影済み count includes restored 完了 cuts. On first launch after
+   this store was added, done/shot cuts from the saved session are
+   seeded into it once (meta flag), so marks made before the update
+   survive their first folder change too. 設定の「完了状態を消す」
+   is the only way to erase these; キャッシュを消す never touches
+   them. */
+var doneStateMap={}, doneStateLoaded=false, doneStateBroken=false,
+    doneStateLocal={}, doneStateCleared=false;
+var doneStateReadyResolve=null;
+var doneStateReady=new Promise(function(resolve){
+  doneStateReadyResolve=resolve;
+});
+function doneKeysFor(name,place,size,megaId){
+  var keys=[];
+  function add(k){ if(k&&keys.indexOf(k)<0) keys.push(k); }
+  if(megaId) add("mega:"+megaId);
+  if(size) add("file:"+name+"|"+size+"|"+(place||""));
+  if(size) add("ns:"+name+"|"+size);
+  add("np:"+name+"|"+(place||""));
+  return keys;
+}
+function doneKeysForRef(r){
+  if(r.doneKeys&&r.doneKeys.length) return r.doneKeys.slice();
+  return doneKeysFor(r.name,r.place||"",r.file?r.file.size:0,r.megaId||"");
+}
+function doneStateHas(keys){
+  return keys.some(function(k){
+    var rec=doneStateMap[k];
+    return !!rec&&rec.done!==false;
+  });
+}
+function doneStateCount(){
+  var ids={};
+  Object.keys(doneStateMap).forEach(function(k){
+    var rec=doneStateMap[k];
+    if(rec&&rec.done===false) return;
+    ids[(rec&&rec.id)||k]=true;
+  });
+  return Object.keys(ids).length;
+}
+function updateDoneStateNote(){
+  var el=$("doneStateNote"); if(!el) return;
+  if(doneStateBroken){
+    el.textContent="完了状態の保存：この環境では使えないよ"+
+      "（フォルダを変えると完了は残らないよ）。";
+    return;
+  }
+  if(!doneStateLoaded){ el.textContent="完了状態の保存：確認中…"; return; }
+  el.textContent="完了状態の保存：完了"+doneStateCount()+"件。"+
+    "フォルダを変えても、同じカットを読み直せば完了／未完了はそのまま戻るよ。"+
+    "キャッシュを消しても完了状態は消えないよ。";
+}
+function doneStateTx(fn){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(["doneState"],"readwrite");
+      fn(tx.objectStore("doneState"));
+      tx.oncomplete=function(){ resolve(); };
+      tx.onerror=function(){ reject(tx.error||new Error("done tx")); };
+      tx.onabort=function(){ reject(tx.error||new Error("done tx abort")); };
+    });
+  });
+}
+function doneStateWriteFailed(){
+  doneStateBroken=true; updateDoneStateNote();
+}
+/* records whose alias keys intersect the given keys */
+function doneStateIntersecting(keys){
+  var found=[];
+  Object.keys(doneStateMap).forEach(function(k){
+    var rec=doneStateMap[k];
+    if(rec&&rec.keys&&rec.keys.some(function(x){
+      return keys.indexOf(x)>=0;
+    })&&found.indexOf(rec)<0) found.push(rec);
+  });
+  return found;
+}
+function persistDoneState(r,value){
+  var keys=doneKeysForRef(r);
+  var allKeys=keys.slice(), existing=null;
+  doneStateIntersecting(keys).forEach(function(rec){
+    if(!existing||(rec.at||0)>(existing.at||0)) existing=rec;
+    rec.keys.forEach(function(x){
+      if(allKeys.indexOf(x)<0) allKeys.push(x);
+    });
+  });
+  /* 未完了 is stored as a tombstone (done:false + timestamp), not a
+     deletion: MEGA sync merges by updatedAt, so an un-mark here must
+     be able to win over an older 完了 from another device. */
+  var record={id:(existing&&existing.id)||allKeys[0],keys:allKeys,
+    name:r.name,place:r.place||"",done:!!value,at:Date.now()};
+  allKeys.forEach(function(k){
+    doneStateMap[k]=record; doneStateLocal[k]=!!value;
+  });
+  r.doneKeys=allKeys.slice();
+  updateDoneStateNote();
+  doneStateTx(function(store){
+    allKeys.forEach(function(k){ store.put(record,k); });
+  }).catch(doneStateWriteFailed);
+  megaSyncQueueUpload();
+}
+function markRefDone(r,value){
+  r.done=!!value;
+  persistDoneState(r,r.done);
+}
+function applyDoneStateToRefs(){
+  var changed=false;
+  refs.forEach(function(r){
+    var keys=doneKeysForRef(r);
+    var recs=doneStateIntersecting(keys);
+    if(!recs.length) return;
+    var newest=recs[0];
+    recs.forEach(function(rec){
+      if((rec.at||0)>(newest.at||0)) newest=rec;
+    });
+    var value=newest.done!==false;
+    if(r.done!==value){ r.done=value; changed=true; }
+  });
+  if(changed){ renderList(); updateCamTexts(); }
+}
+function loadDoneState(){
+  if(!window.indexedDB){
+    doneStateBroken=true; doneStateLoaded=true; updateDoneStateNote();
+    doneStateReadyResolve();
+    return;
+  }
+  idbOpen().then(function(db){
+    var tx=db.transaction(["doneState","meta"],"readonly");
+    return Promise.all([
+      idbReq(tx.objectStore("doneState").getAllKeys()),
+      idbReq(tx.objectStore("doneState").getAll()),
+      idbReq(tx.objectStore("meta").get("doneStateInit")),
+      idbReq(tx.objectStore("meta").get("session")),
+      idbReq(tx.objectStore("meta").get("doneStateClearedAt"))
+    ]);
+  }).then(function(pair){
+    var keys=pair[0], vals=pair[1], init=pair[2], session=pair[3];
+    if(typeof pair[4]==="number")
+      doneStateClearedAt=Math.max(doneStateClearedAt,pair[4]);
+    if(!doneStateCleared){
+      keys.forEach(function(k,i){
+        if(!(k in doneStateLocal)&&vals[i]) doneStateMap[k]=vals[i];
+      });
+    }
+    /* a clear that happened before a previous load finished may have
+       left older 完了 records in the store: the watermark wins */
+    if(doneStateClearedAt){
+      var wmSeen={}, wmPuts=[];
+      Object.keys(doneStateMap).forEach(function(k){
+        var rec=doneStateMap[k];
+        if(!rec||wmSeen[rec.id]) return;
+        wmSeen[rec.id]=true;
+        if(rec.done!==false&&(rec.at||0)<=doneStateClearedAt){
+          rec.done=false; rec.at=doneStateClearedAt;
+          rec.keys.forEach(function(x){
+            doneStateMap[x]=rec; wmPuts.push(x);
+          });
+        }
+      });
+      if(wmPuts.length){
+        doneStateTx(function(store){
+          wmPuts.forEach(function(k){
+            store.put(doneStateMap[k],k);
+          });
+        }).catch(doneStateWriteFailed);
+      }
+    }
+    doneStateLoaded=true;
+    /* an unmark tapped before loading finished also removes any
+       alias record that only existed in the stored copy */
+    var falseKeys=Object.keys(doneStateLocal).filter(function(k){
+      return doneStateLocal[k]===false;
+    });
+    if(falseKeys.length&&!doneStateCleared){
+      var dropRecs=doneStateIntersecting(falseKeys);
+      var tombPuts=[];
+      dropRecs.forEach(function(rec){
+        if(rec.done===false) return;
+        rec.done=false; rec.at=Date.now();
+        rec.keys.forEach(function(k){
+          doneStateMap[k]=rec; tombPuts.push(k);
+        });
+      });
+      if(tombPuts.length){
+        doneStateTx(function(store){
+          tombPuts.forEach(function(k){
+            store.put(doneStateMap[k],k);
+          });
+        }).catch(doneStateWriteFailed);
+      }
+    }
+    if(!init&&!doneStateCleared){
+      /* first launch with this store: seed 完了 from the saved
+         session (done flag or shots) so existing marks survive */
+      var seedPuts=[];
+      ((session&&session.refs)||[]).forEach(function(m){
+        if(!m.done&&!(m.shots&&m.shots.length)) return;
+        var mKeys=(m.doneKeys&&m.doneKeys.length)?m.doneKeys.slice()
+          :doneKeysFor(m.name,m.place||"",0,m.megaId||"");
+        if(mKeys.some(function(k){
+          return doneStateLocal[k]===false;
+        })) return;
+        if(doneStateIntersecting(mKeys).length) return;
+        var record={id:mKeys[0],keys:mKeys,name:m.name,
+          place:m.place||"",done:true,at:Date.now()};
+        mKeys.forEach(function(k){
+          doneStateMap[k]=record; seedPuts.push(k);
+        });
+      });
+      refs.forEach(function(r){
+        if((r.done||r.shots.length)&&
+            !doneStateIntersecting(doneKeysForRef(r)).length)
+          persistDoneState(r,true);
+      });
+      idbOpen().then(function(db){
+        return new Promise(function(resolve,reject){
+          var tx=db.transaction(["doneState","meta"],"readwrite");
+          var store=tx.objectStore("doneState");
+          seedPuts.forEach(function(k){ store.put(doneStateMap[k],k); });
+          tx.objectStore("meta").put(true,"doneStateInit");
+          tx.oncomplete=function(){ resolve(); };
+          tx.onerror=function(){ reject(tx.error); };
+          tx.onabort=function(){ reject(tx.error); };
+        });
+      }).catch(doneStateWriteFailed);
+    }
+    applyDoneStateToRefs();
+    updateDoneStateNote();
+    doneStateReadyResolve();
+  }).catch(function(){
+    doneStateBroken=true; doneStateLoaded=true; updateDoneStateNote();
+    doneStateReadyResolve();
+  });
+}
+var clearDoneArmed=false, clearDoneTimer=null;
+$("clearDoneBtn").addEventListener("click",function(){
+  var btn=$("clearDoneBtn");
+  if(!clearDoneArmed){
+    clearDoneArmed=true;
+    btn.textContent="本当に消す？もう一度押してね";
+    clearDoneTimer=setTimeout(function(){
+      clearDoneArmed=false; btn.textContent="完了状態を消す";
+    },4000);
+    return;
+  }
+  clearTimeout(clearDoneTimer);
+  clearDoneArmed=false; btn.textContent="完了状態を消す";
+  doneStateCleared=true;
+  /* Tombstone every known record and stamp the clearedAt watermark
+     instead of deleting: with MEGA sync on, a plain local delete
+     would be resurrected by the next download. */
+  var clearNow=Date.now();
+  doneStateClearedAt=Math.max(doneStateClearedAt,clearNow);
+  var seenRec={}, clearRecords=[];
+  Object.keys(doneStateMap).forEach(function(k){
+    var rec=doneStateMap[k];
+    if(!rec||seenRec[rec.id]) return;
+    seenRec[rec.id]=true;
+    rec.done=false; rec.at=clearNow;
+    clearRecords.push(rec);
+  });
+  refs.forEach(function(r){
+    r.done=false;
+    var keys=doneKeysForRef(r);
+    keys.forEach(function(k){ doneStateLocal[k]=false; });
+    if(!doneStateIntersecting(keys).length){
+      var rec={id:keys[0],keys:keys.slice(),name:r.name,
+        place:r.place||"",done:false,at:clearNow};
+      keys.forEach(function(k){ doneStateMap[k]=rec; });
+      clearRecords.push(rec);
+    }
+  });
+  doneStateTx(function(store){
+    clearRecords.forEach(function(rec){
+      rec.keys.forEach(function(k){ store.put(rec,k); });
+    });
+  }).catch(doneStateWriteFailed);
+  /* keep the one-time seeding from resurrecting cleared marks */
+  idbOpen().then(function(db){
+    var tx=db.transaction(["meta"],"readwrite");
+    tx.objectStore("meta").put(true,"doneStateInit");
+    tx.objectStore("meta").put(doneStateClearedAt,"doneStateClearedAt");
+  }).catch(function(){});
+  megaSyncQueueUpload();
+  schedulePersist();
+  updateDoneStateNote();
+  renderList(); updateCamTexts();
+  toast("完了状態を消したよ（実写があるカットは実写表示のまま）");
+});
+
+
+/* ---------- MEGA account sync （完了／未完了 only) ----------
+   Opt-in, from 設定： the user logs in to their own MEGA account with
+   megajs Storage and the done-state records (including 未完了
+   tombstones, so an un-mark on one device is not resurrected by
+   another) are kept in 聖地カメラ同期/seichi-camera-sync.json in the
+   account root. Images, shared-link keys and credentials are never
+   in that file. The password and 2FA code are used for the login
+   request only: the fields are cleared as soon as login starts and
+   neither value is stored, logged, or put in diagnostics. What may
+   be stored on-device (IndexedDB, only while 「ログイン状態をこの
+   端末に保存」 is on) is the megajs session JSON with password /
+   secondFactorCode stripped out — megajs' own toJSON() includes the
+   original options object, so sanitising it is load-bearing, not
+   cosmetic. ログアウト wipes that session and closes the connection.
+   Sync never blocks the camera: failures only change the status line
+   in 設定， toggles made offline stay in the local store and merge on
+   the next login / online sync. Shared-link import above stays
+   login-free and untouched. */
+/* MEGA-SYNC-CORE-START */
+var MEGA_SYNC_FOLDER="聖地カメラ同期";
+var MEGA_SYNC_FILE="seichi-camera-sync.json";
+function megaSyncEntryId(keys,fallback){
+  for(var i=0;i<keys.length;i++)
+    if(keys[i].indexOf("mega:")===0) return keys[i];
+  return fallback||keys[0];
+}
+/* local records {id,keys,name,place,done,at} -> sync entries */
+function megaSyncEntriesFromRecords(records){
+  return (records||[]).filter(function(rec){
+    return rec&&rec.keys&&rec.keys.length;
+  }).map(function(rec){
+    return {id:rec.id||rec.keys[0],keys:rec.keys.slice(),
+      name:rec.name||"",place:rec.place||"",
+      done:rec.done!==false,updatedAt:rec.at||0};
+  });
+}
+/* Union merge: entries whose alias keys intersect are the same cut;
+   the later updatedAt wins (a tie keeps 完了）. clearedAt is the
+   「完了状態を消す」 watermark: 完了 entries at or before it become
+   未完了 tombstones, so clearing on one device sticks everywhere. */
+function megaSyncMergeEntries(localEntries,remoteEntries,
+    localClearedAt,remoteClearedAt){
+  var clearedAt=Math.max(localClearedAt||0,remoteClearedAt||0);
+  var all=(localEntries||[]).concat(remoteEntries||[]).filter(
+    function(e){ return e&&e.keys&&e.keys.length; });
+  var parent=all.map(function(_,i){ return i; });
+  function findRoot(i){
+    while(parent[i]!==i){ parent[i]=parent[parent[i]]; i=parent[i]; }
+    return i;
+  }
+  var firstByKey={};
+  all.forEach(function(e,i){
+    e.keys.forEach(function(k){
+      if(firstByKey[k]===undefined) firstByKey[k]=i;
+      else{
+        var a=findRoot(i), b=findRoot(firstByKey[k]);
+        if(a!==b) parent[a]=b;
+      }
+    });
+  });
+  var groups={};
+  all.forEach(function(e,i){
+    var r=findRoot(i);
+    if(!groups[r]) groups[r]=[];
+    groups[r].push(e);
+  });
+  var merged=Object.keys(groups).map(function(r){
+    var list=groups[r], keys=[], winner=null;
+    list.forEach(function(e){
+      e.keys.forEach(function(k){
+        if(keys.indexOf(k)<0) keys.push(k);
+      });
+      if(!winner||(e.updatedAt||0)>(winner.updatedAt||0)||
+          ((e.updatedAt||0)===(winner.updatedAt||0)&&
+           e.done!==false&&winner.done===false))
+        winner=e;
+    });
+    var name=winner.name||"", place=winner.place||"";
+    list.forEach(function(e){
+      if(!name&&e.name) name=e.name;
+      if(!place&&e.place) place=e.place;
+    });
+    var entry={id:megaSyncEntryId(keys,winner.id),keys:keys,
+      name:name,place:place,done:winner.done!==false,
+      updatedAt:winner.updatedAt||0};
+    if(entry.done&&clearedAt&&entry.updatedAt<=clearedAt){
+      entry.done=false; entry.updatedAt=clearedAt;
+    }
+    return entry;
+  });
+  merged.sort(function(a,b){
+    return a.id<b.id?-1:(a.id>b.id?1:0);
+  });
+  return {entries:merged,clearedAt:clearedAt};
+}
+/* The file holds done-state only: explicit fields, nothing else can
+   leak in (no image data, no link keys, no credentials). */
+function megaSyncBuildPayload(entries,clearedAt,now){
+  return {app:"seichi-camera",version:1,updatedAt:now||Date.now(),
+    clearedAt:clearedAt||0,
+    entries:(entries||[]).map(function(e){
+      return {id:e.id,keys:e.keys.slice(),name:e.name||"",
+        place:e.place||"",done:e.done!==false,
+        updatedAt:e.updatedAt||0};
+    })};
+}
+function megaSyncParsePayload(text){
+  var data;
+  try{ data=JSON.parse(text); }
+  catch(e){ throw new Error("同期ファイルの中身が読み取れなかったよ"); }
+  if(!data||data.app!=="seichi-camera"||!Array.isArray(data.entries))
+    throw new Error("同期ファイルの形が想定と違ったよ");
+  var entries=data.entries.slice(0,20000).map(function(e){
+    if(!e||!Array.isArray(e.keys)) return null;
+    var keys=e.keys.filter(function(k){
+      return typeof k==="string"&&k.length>0&&k.length<500;
+    }).slice(0,20);
+    if(!keys.length) return null;
+    return {id:typeof e.id==="string"?e.id:keys[0],keys:keys,
+      name:typeof e.name==="string"?e.name.slice(0,300):"",
+      place:typeof e.place==="string"?e.place.slice(0,300):"",
+      done:e.done!==false,
+      updatedAt:(typeof e.updatedAt==="number"&&isFinite(e.updatedAt))
+        ?e.updatedAt:0};
+  }).filter(function(e){ return !!e; });
+  return {entries:entries,
+    clearedAt:(typeof data.clearedAt==="number"&&
+      isFinite(data.clearedAt))?data.clearedAt:0};
+}
+/* megajs Storage.toJSON() returns {key,sid,name,user,options} and
+   options is the object the user logged in with — it can still hold
+   secondFactorCode (the library deletes password itself, but do not
+   rely on that). Strip both before anything is persisted. */
+function megaSyncSanitizeSession(json){
+  var copy=JSON.parse(JSON.stringify(json||{}));
+  delete copy.password;
+  delete copy.secondFactorCode;
+  if(copy.options){
+    delete copy.options.password;
+    delete copy.options.secondFactorCode;
+  }
+  return copy;
+}
+function megaSyncErrorMessage(err){
+  var msg=String((err&&err.message)||err||"");
+  if(/EMFAREQUIRED|\(-26\)|second.?factor|\bmfa\b/i.test(msg))
+    return "2段階認証コードが必要か、コードが違うみたいだよ。"+
+      "認証アプリの6桁コードを入れて、もう一度ログインしてね";
+  if(/ESID|\(-15\)|session.*(invalid|expired)/i.test(msg))
+    return "MEGAのセッションが切れたみたいだよ。もう一度ログインしてね";
+  if(/invalid credentials|EACCESS|\(-11\)|ENOENT|\(-9\)/i.test(msg))
+    return "メールアドレスかパスワードが違うみたいだよ。確認してね";
+  if(/EOVERQUOTA|\(-17\)/i.test(msg))
+    return "MEGAの容量が足りないみたいだよ。空き容量を確認してね";
+  if(/EGOINGOVERQUOTA|bandwidth|quota|\(-24\)/i.test(msg))
+    return "MEGAの転送量の上限にかかったみたいだよ。しばらく待ってね";
+  if(/ETOOMANY|rate|429/i.test(msg))
+    return "MEGA側でアクセスが制限されているみたいだよ。少し待ってね";
+  if(/fetch|network|load failed|failed to fetch|offline/i.test(msg))
+    return "ネットワークにつながらなかったよ。通信環境を確認してね";
+  if(/[ぁ-んァ-ヶ一-龠]/.test(msg)) return msg;
+  return "同期できなかったよ（"+(msg||"不明なエラー").slice(0,120)+"）";
+}
+function megaSyncIsSessionExpired(err){
+  var msg=String((err&&err.message)||err||"");
+  return /ESID|\(-15\)|session.*(invalid|expired)/i.test(msg);
+}
+/* MEGA-SYNC-CORE-END */
+
+var megaSyncStorage=null, megaSyncEmail="", megaSyncBusy=false,
+    megaSyncAgain=false, megaSyncTimer=null, megaSyncLastAt=0,
+    megaSyncLastError="", megaSyncPending=false,
+    megaSyncLoggingIn=false;
+var doneStateClearedAt=0;
+function megaSyncSetStatus(text){
+  var el=$("megaSyncStatus"); if(el) el.textContent=text;
+}
+function megaSyncClock(ts){
+  var d=new Date(ts);
+  function p2(x){ return (x<10?"0":"")+x; }
+  return p2(d.getHours())+":"+p2(d.getMinutes());
+}
+function megaSyncDiagText(){
+  if(!megaSyncStorage) return "未ログイン";
+  if(megaSyncBusy) return "ログイン中 同期中";
+  if(megaSyncLastError) return "ログイン中 エラーあり";
+  if(megaSyncLastAt)
+    return "ログイン中 同期済み"+megaSyncClock(megaSyncLastAt);
+  return "ログイン中 未同期";
+}
+function megaSyncUpdateUI(){
+  var loggedIn=!!megaSyncStorage;
+  $("megaSyncLoggedOut").classList.toggle("hidden",loggedIn);
+  $("megaSyncLoggedIn").classList.toggle("hidden",!loggedIn);
+  if(loggedIn)
+    $("megaSyncAccount").textContent="ログイン中："+megaSyncEmail;
+  var busy=megaSyncBusy||megaSyncLoggingIn;
+  $("megaSyncLoginBtn").disabled=busy;
+  $("megaSyncNowBtn").disabled=busy;
+  $("megaSyncLogoutBtn").disabled=megaSyncLoggingIn;
+  $("megaSyncRemember").checked=settings.megaSyncRemember!==false;
+}
+function megaSyncWithTimeout(promise,ms,message){
+  return Promise.race([promise,new Promise(function(_,reject){
+    setTimeout(function(){ reject(new Error(message)); },ms);
+  })]);
+}
+function megaSyncLocalEntries(){
+  var seen={}, records=[];
+  Object.keys(doneStateMap).forEach(function(k){
+    var rec=doneStateMap[k];
+    if(!rec||seen[rec.id]) return;
+    seen[rec.id]=true; records.push(rec);
+  });
+  return megaSyncEntriesFromRecords(records);
+}
+/* Replace the local store with the merged result. Local toggles made
+   while the download was in flight are re-merged by timestamp so
+   they are never lost; returns the entries that must be uploaded. */
+function megaSyncApplyMerged(entries,clearedAt){
+  var final=megaSyncMergeEntries(entries,megaSyncLocalEntries(),
+    clearedAt,doneStateClearedAt);
+  doneStateClearedAt=Math.max(doneStateClearedAt,final.clearedAt);
+  var newMap={};
+  final.entries.forEach(function(e){
+    var rec={id:e.id,keys:e.keys.slice(),name:e.name,place:e.place,
+      done:e.done,at:e.updatedAt};
+    e.keys.forEach(function(k){
+      newMap[k]=rec; doneStateLocal[k]=e.done;
+    });
+  });
+  doneStateMap=newMap;
+  updateDoneStateNote();
+  applyDoneStateToRefs();
+  schedulePersist();
+  renderList(); updateCamTexts();
+  doneStateTx(function(store){
+    store.clear();
+    final.entries.forEach(function(e){
+      var rec={id:e.id,keys:e.keys.slice(),name:e.name,
+        place:e.place,done:e.done,at:e.updatedAt};
+      e.keys.forEach(function(k){ store.put(rec,k); });
+    });
+  }).catch(doneStateWriteFailed);
+  idbOpen().then(function(db){
+    var tx=db.transaction(["meta"],"readwrite");
+    tx.objectStore("meta").put(doneStateClearedAt,"doneStateClearedAt");
+    tx.objectStore("meta").put(true,"doneStateInit");
+  }).catch(function(){});
+  return final.entries;
+}
+function megaSyncFindFolder(storage){
+  var children=(storage.root&&storage.root.children)||[];
+  var folder=null, clash=false;
+  children.forEach(function(child){
+    if(child.name!==MEGA_SYNC_FOLDER) return;
+    if(child.directory) folder=folder||child;
+    else clash=true;
+  });
+  if(folder) return Promise.resolve(folder);
+  if(clash) return Promise.reject(new Error(
+    "MEGAのルートに「"+MEGA_SYNC_FOLDER+"」というファイルがあって、"+
+    "同期フォルダを作れなかったよ。そのファイルを移動してね"));
+  return storage.root.mkdir(MEGA_SYNC_FOLDER);
+}
+function megaSyncDownloadRemote(folder){
+  var files=(folder.children||[]).filter(function(child){
+    return !child.directory&&child.name===MEGA_SYNC_FILE;
+  });
+  var entries=[], clearedAt=0;
+  var chain=Promise.resolve();
+  files.forEach(function(file){
+    chain=chain.then(function(){
+      return file.downloadBuffer();
+    }).then(function(buf){
+      var text=new TextDecoder("utf-8").decode(buf);
+      var parsed=megaSyncParsePayload(text);
+      entries=entries.concat(parsed.entries);
+      clearedAt=Math.max(clearedAt,parsed.clearedAt);
+    });
+  });
+  return chain.then(function(){
+    return {entries:entries,clearedAt:clearedAt,files:files};
+  });
+}
+/* Upload the new file first, then permanently delete the previous
+   one(s): a failed upload never leaves the account without a sync
+   file, and leftovers are merged (not lost) on the next sync. */
+function megaSyncUpload(folder,payload,oldFiles){
+  var json=JSON.stringify(payload);
+  var size=new TextEncoder().encode(json).length;
+  var stream=folder.upload({name:MEGA_SYNC_FILE,size:size},json);
+  return stream.complete.then(function(uploaded){
+    var chain=Promise.resolve();
+    (oldFiles||[]).forEach(function(file){
+      if(uploaded&&file.nodeId&&file.nodeId===uploaded.nodeId) return;
+      chain=chain.then(function(){
+        return file.delete(true).catch(function(){});
+      });
+    });
+    return chain;
+  });
+}
+function megaSyncPerform(opts){
+  opts=opts||{};
+  if(!megaSyncStorage) return Promise.resolve(false);
+  if(megaSyncBusy){ megaSyncAgain=true; return Promise.resolve(false); }
+  megaSyncBusy=true; megaSyncPending=false;
+  megaSyncSetStatus("同期中…");
+  megaSyncUpdateUI();
+  var storage=megaSyncStorage;
+  var work=doneStateReady.then(function(){
+    if(opts.reload&&storage.reload)
+      return megaSyncWithTimeout(storage.reload(),90000,
+        "MEGAからの応答が遅いよ。通信環境を確認してもう一度試してね");
+  }).then(function(){
+    return megaSyncFindFolder(storage);
+  }).then(function(folder){
+    return megaSyncDownloadRemote(folder).then(function(remote){
+      var merged=megaSyncMergeEntries(megaSyncLocalEntries(),
+        remote.entries,doneStateClearedAt,remote.clearedAt);
+      var finalEntries=megaSyncApplyMerged(merged.entries,
+        merged.clearedAt);
+      var payload=megaSyncBuildPayload(finalEntries,
+        doneStateClearedAt,Date.now());
+      return megaSyncUpload(folder,payload,remote.files);
+    });
+  });
+  return work.then(function(){
+    megaSyncLastAt=Date.now(); megaSyncLastError="";
+    megaSyncSetStatus("同期済み "+megaSyncClock(megaSyncLastAt)+
+      "（完了"+doneStateCount()+"件）。"+
+      "完了／未完了はMEGAクラウドにも保存されているよ");
+  },function(err){
+    megaSyncLastError=megaSyncErrorMessage(err);
+    megaSyncPending=true;
+    if(megaSyncIsSessionExpired(err)&&megaSyncStorage===storage){
+      megaSyncStorage=null; megaSyncEmail="";
+      megaSyncWipeSession();
+      megaSyncSetStatus("未ログイン（"+megaSyncLastError+"）");
+    }else{
+      megaSyncSetStatus("エラー："+megaSyncLastError+
+        "。カメラはそのまま使えるよ。直ったら「今すぐ同期」してね");
+    }
+  }).then(function(){
+    megaSyncBusy=false;
+    megaSyncUpdateUI();
+    if(megaSyncAgain){
+      megaSyncAgain=false;
+      return megaSyncPerform({});
+    }
+  });
+}
+/* Called on every 完了／未完了 toggle (and clear): debounce-upload
+   while logged in; while logged out / offline the local store is
+   already saved and merges on the next login / online sync. */
+function megaSyncQueueUpload(){
+  megaSyncPending=true;
+  if(!megaSyncStorage) return;
+  if(megaSyncTimer) clearTimeout(megaSyncTimer);
+  megaSyncTimer=setTimeout(function(){
+    megaSyncTimer=null;
+    megaSyncPerform({});
+  },1500);
+}
+function megaSyncSaveSession(){
+  if(!megaSyncStorage||settings.megaSyncRemember===false)
+    return Promise.resolve(false);
+  var session;
+  try{ session=megaSyncSanitizeSession(megaSyncStorage.toJSON()); }
+  catch(e){ return Promise.resolve(false); }
+  /* belt and braces: never persist anything credential-shaped */
+  if(/"(password|secondFactorCode)"\s*:/.test(JSON.stringify(session)))
+    return Promise.resolve(false);
+  var email=megaSyncEmail;
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(["meta"],"readwrite");
+      tx.objectStore("meta").put(
+        {session:session,email:email,savedAt:Date.now()},
+        "megaSyncSession");
+      tx.oncomplete=function(){ resolve(true); };
+      tx.onerror=function(){ reject(tx.error); };
+      tx.onabort=function(){ reject(tx.error); };
+    });
+  }).catch(function(){ return false; });
+}
+function megaSyncWipeSession(){
+  return idbOpen().then(function(db){
+    var tx=db.transaction(["meta"],"readwrite");
+    tx.objectStore("meta").delete("megaSyncSession");
+  }).catch(function(){});
+}
+function megaSyncLoadSession(){
+  if(!window.indexedDB) return Promise.resolve(null);
+  return idbOpen().then(function(db){
+    var tx=db.transaction(["meta"],"readonly");
+    return idbReq(tx.objectStore("meta").get("megaSyncSession"));
+  }).catch(function(){ return null; });
+}
+function megaSyncLogin(){
+  if(megaSyncLoggingIn||megaSyncStorage) return;
+  var email=$("megaSyncEmail").value.trim();
+  var password=$("megaSyncPassword").value;
+  var code=$("megaSyncCode").value.trim();
+  /* clear the secret fields immediately, before any await */
+  $("megaSyncPassword").value="";
+  $("megaSyncCode").value="";
+  if(!email||!password){
+    megaSyncSetStatus("未ログイン（メールアドレスとパスワードを入れてね）");
+    return;
+  }
+  megaSyncLoggingIn=true;
+  megaSyncSetStatus("ログイン中…");
+  megaSyncUpdateUI();
+  loadMegajs().then(function(mega){
+    var options={email:email,password:password};
+    if(code) options.secondFactorCode=code;
+    var storage=new mega.Storage(options);
+    return megaSyncWithTimeout(storage.ready,90000,
+      "MEGAからの応答が遅いよ。通信環境を確認してもう一度試してね")
+    .then(function(){ return storage; },function(err){
+      try{ storage.close().catch(function(){}); }catch(e){}
+      throw err;
+    });
+  }).then(function(storage){
+    password=""; code="";
+    megaSyncStorage=storage;
+    megaSyncEmail=email;
+    megaSyncLastError="";
+    megaSyncLoggingIn=false;
+    megaSyncUpdateUI();
+    megaSyncSetStatus("ログインできたよ。同期中…");
+    return megaSyncSaveSession().then(function(){
+      return megaSyncPerform({});
+    });
+  },function(err){
+    password=""; code="";
+    megaSyncLoggingIn=false;
+    megaSyncLastError=megaSyncErrorMessage(err);
+    megaSyncSetStatus("未ログイン（"+megaSyncLastError+"）");
+    megaSyncUpdateUI();
+    if(/2段階認証/.test(megaSyncLastError)) $("megaSyncCode").focus();
+  });
+}
+function megaSyncLogout(){
+  var storage=megaSyncStorage;
+  megaSyncStorage=null; megaSyncEmail="";
+  megaSyncLastAt=0; megaSyncLastError=""; megaSyncPending=false;
+  if(megaSyncTimer){ clearTimeout(megaSyncTimer); megaSyncTimer=null; }
+  $("megaSyncPassword").value="";
+  $("megaSyncCode").value="";
+  /* wipe the on-device session first, then close the connection
+     (close also logs the session out on MEGA's side) */
+  megaSyncWipeSession();
+  megaSyncSetStatus("未ログイン（ログアウトしたよ）");
+  megaSyncUpdateUI();
+  if(storage){
+    try{ storage.close().catch(function(){}); }catch(e){}
+  }
+  toast("MEGAからログアウトしたよ");
+}
+/* Launch restore: only touches the network when a saved session
+   exists. A dead session is wiped; a network failure keeps it and
+   retries when the device comes back online. */
+function megaSyncRestore(){
+  if(megaSyncStorage||megaSyncLoggingIn) return Promise.resolve(false);
+  return megaSyncLoadSession().then(function(saved){
+    if(!saved||!saved.session||!saved.session.sid){
+      megaSyncSetStatus("未ログイン");
+      megaSyncUpdateUI();
+      return false;
+    }
+    megaSyncEmail=saved.email||"";
+    if(megaSyncEmail) $("megaSyncEmail").value=megaSyncEmail;
+    megaSyncSetStatus("ログイン状態を復元中…");
+    return loadMegajs().then(function(mega){
+      var session=megaSyncSanitizeSession(saved.session);
+      var storage=mega.Storage.fromJSON(session);
+      return megaSyncWithTimeout(storage.reload(),90000,
+        "MEGAからの応答が遅いよ。通信環境を確認してもう一度試してね")
+      .then(function(){ return storage; },function(err){
+        try{ storage.close().catch(function(){}); }catch(e){}
+        throw err;
+      });
+    }).then(function(storage){
+      megaSyncStorage=storage;
+      megaSyncLastError="";
+      megaSyncUpdateUI();
+      return megaSyncPerform({}).then(function(){ return true; });
+    },function(err){
+      megaSyncLastError=megaSyncErrorMessage(err);
+      if(megaSyncIsSessionExpired(err)){
+        megaSyncEmail="";
+        megaSyncWipeSession();
+        megaSyncSetStatus("未ログイン（"+megaSyncLastError+"）");
+      }else{
+        megaSyncPending=true;
+        megaSyncSetStatus("エラー："+megaSyncLastError+
+          "。ログイン状態はこの端末に残っているよ");
+      }
+      megaSyncUpdateUI();
+      return false;
+    });
+  });
+}
+$("megaSyncLoginBtn").addEventListener("click",megaSyncLogin);
+$("megaSyncPassword").addEventListener("keydown",function(e){
+  if(e.key==="Enter") megaSyncLogin();
+});
+$("megaSyncCode").addEventListener("keydown",function(e){
+  if(e.key==="Enter") megaSyncLogin();
+});
+$("megaSyncNowBtn").addEventListener("click",function(){
+  megaSyncPerform({reload:true});
+});
+$("megaSyncLogoutBtn").addEventListener("click",megaSyncLogout);
+$("megaSyncRemember").addEventListener("change",function(e){
+  settings.megaSyncRemember=!!e.target.checked;
+  saveSettings();
+  if(!megaSyncStorage) return;
+  if(settings.megaSyncRemember){
+    megaSyncSaveSession().then(function(){
+      toast("ログイン状態をこの端末に保存するよ");
+    });
+  }else{
+    megaSyncWipeSession();
+    toast("保存したログイン状態を消したよ（閉じたら再ログインだよ）");
+  }
+});
+window.addEventListener("online",function(){
+  if(megaSyncStorage&&megaSyncPending) megaSyncPerform({reload:true});
+  else if(!megaSyncStorage&&megaSyncPending) megaSyncRestore();
+});
+megaSyncUpdateUI();
 
 /* ---------- image cache (IndexedDB, separate from session) ----------
    Downloaded/imported image blobs kept across list resets and
@@ -5860,7 +6757,8 @@ function updateCacheNote(){
   el.textContent="画像キャッシュ："+Object.keys(cacheMetaMap).length+
     "件・約"+formatCacheSize(cacheTotalBytes())+
     "（上限500MB、古いものから自動で消えるよ）。"+
-    "同じフォルダを読み直すときはダウンロードせずキャッシュから出すよ。";
+    "同じフォルダを読み直すときはダウンロードせずキャッシュから出すよ。"+
+    "キャッシュを消しても完了状態は消えないよ。";
 }
 function cacheTx(mode,fn){
   return idbOpen().then(function(db){
@@ -5956,7 +6854,7 @@ $("clearCacheBtn").addEventListener("click",function(){
   loadCacheMeta().then(function(map){
     return deleteCacheEntries(Object.keys(map));
   }).then(function(){
-    updateCacheNote(); toast("画像キャッシュを消したよ");
+    updateCacheNote(); toast("画像キャッシュを消したよ（完了状態は残るよ）");
   });
 });
 updateCacheNote();
@@ -5978,6 +6876,8 @@ updateShutterState();
 updateCamStartOverlay();
 refreshCamPermission();
 restoreSession();
+loadDoneState();
+megaSyncRestore();
 /* Launch straight into the camera preview and start the camera right
    away. If auto-start is blocked (no permission prompt without a tap),
    the 「カメラを起動」 button over the preview handles it. */
