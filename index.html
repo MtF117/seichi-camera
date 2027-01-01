@@ -259,8 +259,6 @@
     background:rgba(0,0,0,.72);color:#fff;padding:2px 7px;border-radius:99px}
   .strip-thumb .smark.done{color:var(--good)}
   .strip-thumb.selected{border-color:var(--accent);background:#12242c}
-  .strip-thumb .sdel{position:absolute;top:4px;right:4px;width:28px;min-height:28px;padding:0;
-    border-radius:50%;background:rgba(0,0,0,.68);color:#fff;font-size:15px;line-height:1;border:0}
   .strip-empty{color:var(--sub);font-size:13px;padding:16px 4px}
   #toolBar{display:flex;gap:10px;align-items:center;padding:2px 0 6px}
   #opacityCtl{flex:1 1 150px;display:flex;align-items:center;gap:8px;min-width:0}
@@ -731,7 +729,6 @@
   #camView.is-landscape .strip-thumb{width:100%;max-width:80px;padding:2px}
   #camView.is-landscape .strip-thumb .slabel{font-size:10px;margin-top:2px}
   #camView.is-landscape .strip-thumb .smark{top:4px;left:4px;font-size:9px;padding:1px 5px}
-  #camView.is-landscape .strip-thumb .sdel{width:22px;min-height:22px;font-size:13px;top:3px;right:3px}
   #camView.is-landscape #centerCol{grid-row:1;grid-column:2}
   #camView.is-landscape #shutterArea{grid-row:1/3;grid-column:3}
   #camView.is-landscape #toolBar{grid-row:2;grid-column:1/3;
@@ -984,7 +981,6 @@
     text-shadow:0 1px 2px rgba(0,0,0,.9);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .strip-thumb .smark{z-index:2;pointer-events:none}
-  .strip-thumb .sdel{z-index:3}
 
   /* ===== smaller label, tools right-aligned, list to the bottom =====
      Label overlay drops a step (clamp max 11.5px -> 9.5px, scale
@@ -1403,8 +1399,10 @@
       <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
       <div style="height:14px"></div>
       <label class="cap">保存データ（この端末の中だけ）</label>
-      <p class="note" id="persistNote" style="margin:0 0 8px">読み込んだカットと撮った実写はこの端末の中に保存されて、閉じても次に開いたときそのまま戻るよ。別のフォルダを読み込むと一覧はリセットされるよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。</p>
+      <p class="note" id="persistNote" style="margin:0 0 8px">読み込んだカットと撮った実写はこの端末の中に保存されて、閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。</p>
       <button type="button" class="warn sheet-big" id="clearSavedBtn">保存データを消す</button>
+      <p class="note" id="cacheNote" style="margin:10px 0 8px">画像キャッシュ：確認中…</p>
+      <button type="button" class="warn sheet-big" id="clearCacheBtn">キャッシュを消す</button>
       <p class="note warnbox" style="margin-top:14px">保存はこの端末の中だけだよ。大事な写真は「書き出し」からZIPや共有でも保存してね。
       画像はどこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
@@ -1911,14 +1909,29 @@ function mimeForName(name){
 function pathParts(path){return String(path||"").replace(/\\/g,"/").split("/").filter(function(x){return x&&x!=="."})}
 function baseName(path){var p=pathParts(path);return p.length?p[p.length-1]:""}
 function parentPlace(path){var p=pathParts(path);return p.length>=2?p[p.length-2]:""}
-/* Work title for the filename area's first line: the 『...』 title in
-   any folder name on the import path (or the ZIP name), else the
-   top-level folder name when it differs from the parent (place)
-   folder. "" when neither exists; the display then falls back to
-   the parent folder name. The episode title in 「...」 is never it. */
+/* Title for the filename area's first line: the episode title in
+   「...」 in the filename itself (01-01 「はじまりのトキメキ」.mkv_…
+   -> はじまりのトキメキ). Without 「...」, fall back to a 『...』
+   title (filename, then any folder name on the import path / ZIP
+   name via workTitleFromChain), then the filename stem without its
+   extension / time suffix. */
+function episodeTitle(name){
+  var m=String(name||"").match(/「([^」]+)」/);
+  return m?m[1].trim():"";
+}
 function bracketTitle(v){
   var m=String(v||"").match(/『([^』]+)』/);
   return m?m[1].trim():"";
+}
+function titleStem(name){
+  return String(name||"")
+    .replace(/\.[^.]+$/,"")
+    .replace(/\.mkv_\d{6}\.\d{1,3}$/i,"")
+    .replace(/\s*\[(?:\d+:)?\d+:\d{2}(?:\.\d)?\]\s*$/,"")
+    .trim();
+}
+function fileTitle(name,fallback){
+  return episodeTitle(name)||bracketTitle(name)||fallback||titleStem(name);
 }
 function workTitleFromChain(chain,extra){
   var names=(chain||[]).concat(extra||[]);
@@ -2049,7 +2062,7 @@ function fmtClock(d){
 function yieldMain(){ return new Promise(function(r){ setTimeout(r,0); }); }
 function pushRef(blob,name,place,presetSeq,title){
   var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
-    title:title||bracketTitle(name),parsed:parseName(name),shots:[],done:false,edgeUrl:null,
+    title:fileTitle(name,title),parsed:parseName(name),shots:[],done:false,edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
   refs.push(ref);
   return ref;
@@ -2083,7 +2096,7 @@ function setImportProgress(done,total,label){
   if(label) $("importStatus").textContent=label;
 }
 var SKIP_REASON_LABELS={zero:"0バイト（未ダウンロードかも）",corrupt:"画像として読めない",
-  unreadable:"読み取れない",nonimage:"画像以外",zipentry:"ZIP内の対象外・破損",zip:"ZIPが読めない"};
+  unreadable:"読み取れない",nonimage:"画像以外",zipentry:"ZIP内の対象外・破損",zip:"ZIPが読めない",duplicate:"重複"};
 function reasonSummary(reasons){
   return Object.keys(reasons||{}).map(function(k){
     return (SKIP_REASON_LABELS[k]||k)+" "+reasons[k]+"件";
@@ -2194,11 +2207,13 @@ function addImportItems(items,route){
   var token=++importToken;
   function alive(){ return token===importToken; }
   route=route||pendingImportRoute||"不明";
-  /* Folder change resets the list: a ZIP or a folder pick (paths
-     with a folder segment) replaces the previous folder's cuts,
-     while plain file/photo multi-adds keep appending. The reset
-     fires when the first image of the new folder actually lands,
-     so an empty/broken ZIP never wipes the current list. */
+  /* Every folder import resets the list: a ZIP or a folder pick
+     (paths with a folder segment) replaces the previous cuts even
+     when it is the same folder as last time, so re-importing never
+     doubles the list. Plain file/photo multi-adds keep appending
+     (deduplicated by name+place in addImage). The reset fires when
+     the first image of the folder actually lands, so an
+     empty/broken ZIP never wipes the current list. */
   var folderKey=null;
   for(var fi=0;fi<items.length&&!folderKey;fi++){
     var fItem=items[fi], fFile=fItem.file||{};
@@ -2209,7 +2224,7 @@ function addImportItems(items,route){
   }
   if(!folderKey&&route.indexOf("フォルダ")===0&&items.length)
     folderKey="folder:"+route;
-  var pendingFolderReset=!!folderKey&&folderKey!==currentFolderKey;
+  var pendingFolderReset=!!folderKey;
   var added=0, skipped=0, errors=[], reasons={}, doneCount=0;
   function skip(reason){ skipped++; reasons[reason]=(reasons[reason]||0)+1; }
   function zeroError(name){
@@ -2225,7 +2240,11 @@ function addImportItems(items,route){
       resetSession();
       currentFolderKey=folderKey;
     }
+    if(refs.some(function(r){return r.name===name&&(r.place||"")===(place||"")})){
+      skip("duplicate"); return;
+    }
     pushRef(blob,name,place,null,title); added++;
+    cachePut(cacheKeyForFile(name,blob.size,place),blob,name);
   }
   function processItem(item){
     if(!alive()) return Promise.resolve();
@@ -3007,13 +3026,21 @@ function importSelectedMegaFolder(){
   enqueueMegaFolder(sel,found);
 }
 function enqueueMegaFolder(sel,found){
+  /* identical name+place entries (e.g. same-named subfolders) load once */
+  var seen={}, deduped=[];
+  found.images.forEach(function(im){
+    var k=im.name+"\u0000"+(im.place||"");
+    if(seen[k]){ found.skipped++; return; }
+    seen[k]=true; deduped.push(im);
+  });
+  found.images=deduped;
   var job={
     model:sel, folderName:megaModelName(sel),
     folderKey:"mega:"+megaModelName(sel)+"|"+found.images.length+"|"+
       (found.images[0]?found.images[0].name:"")+"|"+
       (found.images.length?found.images[found.images.length-1].name:""),
     images:found.images, skipped:found.skipped, total:found.images.length,
-    nextIndex:0, doneCount:0, added:0, failed:0, errors:[], cancelled:false,
+    nextIndex:0, doneCount:0, added:0, failed:0, cacheHits:0, errors:[], cancelled:false,
     quotaStop:false, landed:{}, autoSelectIndex:0, currentName:"",
     /* only a job started with nothing selected may auto-select its
        first landed cut; a cut the user is shooting is never yanked */
@@ -3041,11 +3068,11 @@ function pumpMegaQueue(){
   var job=megaQueue.shift();
   if(!job) return;
   megaActiveJob=job;
-  /* Folder change resets the list as this folder's import starts
-     (a queued folder resets when its turn comes, not when queued),
-     so the list only ever shows the current folder. A cancelled
-     queued job never touches the list. */
-  if(!job.cancelled&&job.folderKey!==currentFolderKey){
+  /* Every folder import resets the list as its import starts, even
+     re-importing the same folder as last time, so images never
+     double up (a queued folder resets when its turn comes, not
+     when queued). A cancelled queued job never touches the list. */
+  if(!job.cancelled){
     resetSession();
     currentFolderKey=job.folderKey;
     job.hadCurrent=false;
@@ -3077,17 +3104,31 @@ function megaMaybeAutoSelect(job){
 function runMegaJob(job){
   megaJobProgressUI(job);
   function worker(){
-    if(job.cancelled||job.quotaStop||job.nextIndex>=job.total)
+    if(job.cancelled||job.nextIndex>=job.total)
       return Promise.resolve();
     var idx=job.nextIndex++;
     var im=job.images[idx];
     job.currentName=im.name;
-    return Promise.resolve()
-      .then(function(){ return im.node.downloadBuffer({maxConnections:2}); })
-      .then(function(data){
-        if(job.cancelled) return; /* in-flight image is dropped on cancel */
+    var cacheKey=cacheKeyForMega(im);
+    return cacheGet(cacheKey,im.node.size||0).then(function(cached){
+      if(cached){ job.cacheHits++; return cached; }
+      if(job.quotaStop){
+        var qerr=new Error("MEGAの転送量の上限にかかったみたいだよ");
+        qerr.quotaSkip=true; throw qerr;
+      }
+      return im.node.downloadBuffer({maxConnections:2}).then(function(data){
         var blob=new Blob([data],{type:mimeForName(im.name)});
         if(!blob.size) throw new Error("0バイトだったよ");
+        /* cache even if the job was cancelled meanwhile: the bytes
+           are already here and the next import can skip the network.
+           Awaited so a finished job's cache is durable; cachePut
+           never rejects (quota trouble just skips caching). */
+        return cachePut(cacheKey,blob,im.name).then(function(){ return blob; });
+      });
+    }).then(function(blob){
+        if(job.cancelled) return; /* in-flight image is dropped on cancel */
+        if(blob.type!==mimeForName(im.name))
+          blob=blob.slice(0,blob.size,mimeForName(im.name));
         var ref=pushRef(blob,im.name,im.place,im.seq,im.title);
         job.added++;
         job.landed[idx]=ref;
@@ -3106,7 +3147,8 @@ function runMegaJob(job){
       .catch(function(err){
         if(job.cancelled) return;
         job.failed++;
-        job.errors.push(im.name+"："+megaErrorMessage(err));
+        if(!err||!err.quotaSkip)
+          job.errors.push(im.name+"："+megaErrorMessage(err));
         /* quota / rate limit: the rest of this folder would fail the
            same way, so no new downloads start (in-flight ones finish) */
         if(/EGOINGOVERQUOTA|EOVERQUOTA|ETOOMANY|bandwidth|quota|509|429/i
@@ -3145,6 +3187,7 @@ function finishMegaJob(job){
   }),job.added,job.skipped+job.failed,reasons,job.errors);
   var summary=(job.cancelled?"中止したよ。":"完了：")+
     "「"+job.folderName+"」から読み込み "+job.added+"件"+
+    (job.cacheHits?"（キャッシュから"+job.cacheHits+"件）":"")+
     (job.skipped?"／画像以外スキップ "+job.skipped+"件":"")+
     (job.failed?"／失敗 "+job.failed+"件":"")+
     (job.errors.length?" ／ "+job.errors.slice(0,3).join(" ／ "):"")+
@@ -3282,8 +3325,8 @@ function deleteRef(r){
    The strip DOM is reconciled, never rebuilt: thumbnail nodes are
    kept per cut id and only created / removed / moved when the shown
    set or order actually changes. A selection change (tap, swipe,
-   次へ, done toggle) touches only the old/new nodes' classes, mark
-   and × button, so the scroll position cannot jump. As a second
+   次へ, done toggle) touches only the old/new nodes' classes and
+   mark, so the scroll position cannot jump. As a second
    line of defence the scroll offset is captured before any
    structural change and restored synchronously, on the next frame
    and at 0/50ms (countering iOS scroll anchoring / clamping) —
@@ -3337,17 +3380,11 @@ function makeStripNode(r){
     lab.className="slabel"; lab.textContent=r.parsed.label;
     el.appendChild(lab);
   }
-  var del=document.createElement("button");
-  del.type="button"; del.className="sdel";
-  del.setAttribute("aria-label","このカットを外す");
-  del.textContent="×"; del.style.display="none";
-  el.appendChild(del);
   /* pointerdown preventDefault stops tap-focus (and its scroll);
      click still fires for selection. The node is reused across
      renders, so handlers resolve the cut by id at tap time. */
   el.addEventListener("pointerdown",function(e){ e.preventDefault(); });
   el.addEventListener("click",function(e){
-    if(e.target.classList.contains("sdel")) return;
     var strip=$("refStrip");
     if(document.activeElement&&strip.contains(document.activeElement))
       document.activeElement.blur();
@@ -3356,10 +3393,6 @@ function makeStripNode(r){
   });
   el.addEventListener("keydown",function(e){
     if(e.key==="Enter"&&refById(r.id)) openCamera(r.id);
-  });
-  del.addEventListener("click",function(){
-    var ref=refById(r.id);
-    if(ref) deleteRef(ref);
   });
   return el;
 }
@@ -3374,9 +3407,6 @@ function updateStripNode(el,r,showPlace){
   if(mark.textContent!==markText) mark.textContent=markText;
   mark.classList.toggle("done",!!(r.shots.length||r.done));
   mark.style.display=markText?"":"none";
-  var del=el.querySelector(".sdel");
-  var delDisplay=selected?"":"none";
-  if(del.style.display!==delDisplay) del.style.display=delDisplay;
   if(r.thumbUrl){
     var img=el.querySelector("img");
     if(img&&img.getAttribute("src")!==r.thumbUrl) img.src=r.thumbUrl;
@@ -4811,12 +4841,11 @@ function updateCamTexts(){
     return;
   }
   $("doneBtn").disabled=false; $("deleteRefBtn").disabled=false;
-  /* line 1: work title only (『...』 / root folder from the import
-     path; parent folder when no title is known); line 2: parent
+  /* line 1: episode title from 「...」 in the filename (fallbacks:
+     『...』 / import-path title / filename stem); line 2: parent
      folder (bold) + cut time only (normal weight) */
   var parentFolder=r.place||(settings.placeManual?effectivePlace(r):"");
-  $("camLabel").textContent=r.title||bracketTitle(r.name)||parentFolder||
-    splitName(r.name).stem;
+  $("camLabel").textContent=fileTitle(r.name,r.title)||parentFolder;
   $("camLabel").title=r.name;
   var cutTime=r.parsed&&r.parsed.time?r.parsed.time:"";
   $("camFname").innerHTML=
@@ -5457,7 +5486,7 @@ $("video").addEventListener("resize",function(){
    Saves never start before the launch restore has finished: the
    initial empty render used to schedule a save that could land
    while a large restore was still reading and wipe the stored
-   session. A folder change (resetSession)
+   session. A folder import (resetSession)
    clears the persisted session too. Storage is per-origin /
    per-container: browser and home-screen PWA may hold separate
    data. Quota / IDB failures keep the in-memory session working
@@ -5468,7 +5497,7 @@ var persistSaving=false, persistAgain=false, persistError=false,
     persistDirty=false, persistRequested=false;
 var savedBlobKeys={}, savedKeysKnown=false, idbPromise=null;
 var PERSIST_NOTE_BASE="読み込んだカットと撮った実写はこの端末の中に保存されて、"+
-  "閉じても次に開いたときそのまま戻るよ。別のフォルダを読み込むと一覧はリセットされるよ。"+
+  "閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるよ。"+
   "ブラウザとホーム画面では保存場所が分かれることがあるよ。";
 var lastPersistSavedAt=0;
 function updatePersistNote(status){
@@ -5492,11 +5521,12 @@ function idbOpen(){
   if(idbPromise) return idbPromise;
   idbPromise=new Promise(function(resolve,reject){
     if(!window.indexedDB){ reject(new Error("IndexedDBなし")); return; }
-    var req=indexedDB.open("seichi-camera",1);
+    var req=indexedDB.open("seichi-camera",2);
     req.onupgradeneeded=function(){
       var db=req.result;
-      if(!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
-      if(!db.objectStoreNames.contains("blobs")) db.createObjectStore("blobs");
+      ["meta","blobs","cache","cacheMeta"].forEach(function(name){
+        if(!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      });
     };
     req.onsuccess=function(){ resolve(req.result); };
     req.onerror=function(){ reject(req.error||new Error("IndexedDBを開けなかった")); };
@@ -5627,7 +5657,7 @@ document.addEventListener("visibilitychange",function(){
 });
 window.addEventListener("pagehide",flushPersist);
 /* Clear the whole session (list, shots, selection, persisted copy).
-   Used on folder change and by the settings 保存データを消す button. */
+   Used on every folder import and by the settings 保存データを消す button. */
 function resetSession(){
   refs.forEach(function(r){
     URL.revokeObjectURL(r.url);
@@ -5712,7 +5742,7 @@ function restoreSession(){
       if((m.seq||0)>maxSeq) maxSeq=m.seq;
       restoredRefs.push({id:m.id,seq:m.seq||0,file:blob,
         url:URL.createObjectURL(blob),name:m.name,place:m.place||"",
-        title:m.title||bracketTitle(m.name),
+        title:fileTitle(m.name,m.title),
         parsed:parseName(m.name),
         shots:m.shots.map(reviveShot).filter(Boolean),
         done:!!m.done,edgeUrl:null,
@@ -5765,6 +5795,171 @@ function restoreSession(){
     }
   });
 }
+
+/* ---------- image cache (IndexedDB, separate from session) ----------
+   Downloaded/imported image blobs kept across list resets and
+   task-kills, keyed by MEGA node id (fallback name+size+place;
+   ZIP/file imports populate under name+size+place). A folder
+   re-import registers cache hits immediately with no network;
+   misses download as before and are stored. Metadata (name/size/
+   last-used) lives in its own store so size accounting and LRU
+   eviction never load blobs. Cap ~500MB: oldest entries evict
+   first (before a write that would exceed the cap, and again on
+   quota errors with one retry); caching failures are silent and
+   never break an import. resetSession / 保存データを消す do not
+   touch the cache; 設定の「キャッシュを消す」 clears it. */
+var CACHE_CAP_BYTES=500*1024*1024;
+var cacheMetaMap=null, cacheMetaPromise=null, cacheBroken=false;
+function cacheKeyForMega(im){
+  var id=im.node&&(im.node.nodeId||im.node.h);
+  if(id) return "mega:"+id;
+  return cacheKeyForFile(im.name,(im.node&&im.node.size)||0,im.place);
+}
+function cacheKeyForFile(name,size,place){
+  return "file:"+name+"|"+(size||0)+"|"+(place||"");
+}
+function loadCacheMeta(){
+  if(cacheMetaMap) return Promise.resolve(cacheMetaMap);
+  if(cacheMetaPromise) return cacheMetaPromise;
+  cacheMetaPromise=idbOpen().then(function(db){
+    var tx=db.transaction(["cacheMeta"],"readonly");
+    var store=tx.objectStore("cacheMeta");
+    return Promise.all([idbReq(store.getAllKeys()),idbReq(store.getAll())]);
+  }).then(function(pair){
+    cacheMetaMap={};
+    pair[0].forEach(function(k,i){
+      var m=pair[1][i];
+      if(m&&m.size) cacheMetaMap[k]={name:m.name||"",size:m.size,at:m.at||0};
+    });
+    return cacheMetaMap;
+  }).catch(function(){
+    cacheBroken=true; cacheMetaMap={}; return cacheMetaMap;
+  });
+  return cacheMetaPromise;
+}
+function cacheTotalBytes(){
+  var total=0;
+  if(cacheMetaMap)
+    Object.keys(cacheMetaMap).forEach(function(k){
+      total+=cacheMetaMap[k].size||0;
+    });
+  return total;
+}
+function formatCacheSize(bytes){
+  if(bytes>=1024*1024) return (Math.round(bytes/1048576*10)/10)+"MB";
+  if(bytes>=1024) return Math.round(bytes/1024)+"KB";
+  return bytes+"B";
+}
+function updateCacheNote(){
+  var el=$("cacheNote"); if(!el) return;
+  if(cacheBroken){
+    el.textContent="画像キャッシュ：この環境では使えないよ（読み込み自体はそのままできるよ）。";
+    return;
+  }
+  if(!cacheMetaMap){ loadCacheMeta().then(updateCacheNote); return; }
+  el.textContent="画像キャッシュ："+Object.keys(cacheMetaMap).length+
+    "件・約"+formatCacheSize(cacheTotalBytes())+
+    "（上限500MB、古いものから自動で消えるよ）。"+
+    "同じフォルダを読み直すときはダウンロードせずキャッシュから出すよ。";
+}
+function cacheTx(mode,fn){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(["cache","cacheMeta"],mode);
+      fn(tx.objectStore("cache"),tx.objectStore("cacheMeta"));
+      tx.oncomplete=function(){ resolve(); };
+      tx.onerror=function(){ reject(tx.error||new Error("cache tx")); };
+      tx.onabort=function(){ reject(tx.error||new Error("cache tx abort")); };
+    });
+  });
+}
+function deleteCacheEntries(keys){
+  if(!keys.length) return Promise.resolve();
+  keys.forEach(function(k){ if(cacheMetaMap) delete cacheMetaMap[k]; });
+  return cacheTx("readwrite",function(blobs,meta){
+    keys.forEach(function(k){ blobs.delete(k); meta.delete(k); });
+  }).catch(function(){});
+}
+function evictCacheTo(limitBytes,keepKey){
+  if(!cacheMetaMap) return Promise.resolve();
+  var total=cacheTotalBytes();
+  if(total<=limitBytes) return Promise.resolve();
+  var keys=Object.keys(cacheMetaMap)
+    .filter(function(k){ return k!==keepKey; })
+    .sort(function(a,b){
+      return (cacheMetaMap[a].at||0)-(cacheMetaMap[b].at||0);
+    });
+  var drop=[];
+  for(var i=0;i<keys.length&&total>limitBytes;i++){
+    drop.push(keys[i]); total-=cacheMetaMap[keys[i]].size||0;
+  }
+  return deleteCacheEntries(drop).then(function(){ updateCacheNote(); });
+}
+function cacheGet(key,expectedSize){
+  if(cacheBroken) return Promise.resolve(null);
+  return loadCacheMeta().then(function(map){
+    var m=map[key];
+    if(!m||(expectedSize&&m.size!==expectedSize)) return null;
+    return idbOpen().then(function(db){
+      var tx=db.transaction(["cache"],"readonly");
+      return idbReq(tx.objectStore("cache").get(key));
+    }).then(function(blob){
+      if(!blob||!blob.size||(expectedSize&&blob.size!==expectedSize)){
+        deleteCacheEntries([key]); /* stale meta without its blob */
+        return null;
+      }
+      m.at=Date.now(); /* LRU touch, fire-and-forget */
+      cacheTx("readwrite",function(blobs,meta){ meta.put(m,key); })
+        .catch(function(){});
+      return blob;
+    });
+  }).catch(function(){ return null; });
+}
+function cachePut(key,blob,name){
+  if(cacheBroken||!blob||!blob.size||blob.size>CACHE_CAP_BYTES)
+    return Promise.resolve(false);
+  var stored=storableBlob(blob);
+  var meta={name:name||"",size:blob.size,at:Date.now()};
+  function write(){
+    return cacheTx("readwrite",function(blobs,metaStore){
+      blobs.put(stored,key); metaStore.put(meta,key);
+    });
+  }
+  return loadCacheMeta().then(function(map){
+    if(cacheBroken) return false;
+    /* make room first so the cache itself never pushes past the cap */
+    return evictCacheTo(CACHE_CAP_BYTES-blob.size,key).then(write)
+    .then(function(){
+      map[key]=meta; updateCacheNote(); return true;
+    }).catch(function(){
+      /* quota pressure: drop down to 3/4 of the cap, retry once */
+      return evictCacheTo(Math.floor(CACHE_CAP_BYTES*0.75),key)
+        .then(write)
+        .then(function(){ map[key]=meta; updateCacheNote(); return true; })
+        .catch(function(){ return false; });
+    });
+  }).catch(function(){ return false; });
+}
+var clearCacheArmed=false, clearCacheTimer=null;
+$("clearCacheBtn").addEventListener("click",function(){
+  var btn=$("clearCacheBtn");
+  if(!clearCacheArmed){
+    clearCacheArmed=true;
+    btn.textContent="本当に消す？もう一度押してね";
+    clearCacheTimer=setTimeout(function(){
+      clearCacheArmed=false; btn.textContent="キャッシュを消す";
+    },4000);
+    return;
+  }
+  clearTimeout(clearCacheTimer);
+  clearCacheArmed=false; btn.textContent="キャッシュを消す";
+  loadCacheMeta().then(function(map){
+    return deleteCacheEntries(Object.keys(map));
+  }).then(function(){
+    updateCacheNote(); toast("画像キャッシュを消したよ");
+  });
+});
+updateCacheNote();
 
 /* ---------- init ---------- */
 /* PWA service worker (GitHub Pages): sw.js sits next to this file there
