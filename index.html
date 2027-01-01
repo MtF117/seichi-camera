@@ -673,7 +673,7 @@
      tree scrolls internally and the action bar stays pinned at the
      bottom in both portrait (bottom sheet) and landscape (side sheet,
      where top/bottom already stretch it). */
-  #megaSheet.tree-open{height:min(88%,700px)}
+  #megaSheet.tree-open{height:min(56%,560px)}
   #camView.is-landscape #megaSheet.tree-open{height:auto}
   #megaSheet .sheet-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
   #megaSheet.tree-open .sheet-body{overflow:hidden}
@@ -853,9 +853,9 @@
      (where the side insets are 0 and nothing changes). */
   #camView.is-landscape .cam-main{
     grid-template-columns:
-      minmax(0,calc(min(12.6%,96px) + var(--sa-l)))
+      minmax(0,calc(min(15%,124px) + var(--sa-l)))
       minmax(0,1fr)
-      minmax(104px,calc(min(17%,140px) + var(--sa-r)))}
+      minmax(112px,calc(min(15%,112px) + var(--sa-r)))}
   #camView.is-landscape .strip-empty{
     padding:10px 2px;font-size:12px;line-height:1.6;
     word-break:normal;overflow-wrap:break-word}
@@ -903,9 +903,9 @@
      width. Portrait is untouched. */
   #camView.is-landscape .cam-main{
     grid-template-columns:
-      minmax(0,var(--list-col-w,calc(min(12.6%,96px) + var(--sa-l))))
+      minmax(0,var(--list-col-w,calc(min(15%,124px) + var(--sa-l))))
       minmax(0,1fr)
-      minmax(104px,calc(min(17%,140px) + var(--sa-r)))}
+      minmax(112px,calc(min(15%,112px) + var(--sa-r)))}
   #camView.is-landscape .frame-wrap{padding:0}
   /* wider list: thumbnails use the extra width, labels stay horizontal */
   #camView.is-landscape .strip-thumb{max-width:150px}
@@ -916,27 +916,40 @@
   #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
 
-  /* ===== MEGA sheet: wide folder tree =====
-     The generic landscape side sheet caps at 360px, which squeezed
-     folder names into a narrow column. The MEGA sheet (link paste,
-     saved links and the folder tree alike, so it doesn't jump width
-     between steps) now takes most of the stage width in landscape —
-     a % of #camView, not vw, so the host's manually-rotated stage
-     gets the same proportion. Portrait already spans the full width
-     (left/right 0); restated so the tree always gets all of it.
-     Tree rows span the full sheet width: folder name on the left
-     (wrapping when long), image counts pinned to the right edge and
-     never squeezed. */
-  #camView.is-landscape #megaSheet{width:min(92%,900px)}
-  #camView:not(.is-landscape) #megaSheet{left:0;right:0;width:auto}
-  #megaTree{width:100%}
-  .mega-tree-row{width:100%}
-  .mega-tree-toggle{flex-basis:36px}
-  .mega-tree-text{display:flex;align-items:baseline;gap:10px}
+  /* ===== MEGA sheet: half-screen folder tree, smaller type =====
+     Landscape: the sheet (link paste, saved links and the folder
+     tree alike, so it doesn't jump width between steps) takes about
+     half the stage width, anchored to the right edge — a % of
+     #camView, not vw, so the host's manually-rotated stage gets the
+     same proportion. Portrait: full width but only about half the
+     height while the tree is open (link step capped a little
+     taller so the paste field and saved links stay usable; the
+     body scrolls). Tree type is a step smaller and rows shorter
+     than the other sheets, so more folders fit in the half sheet:
+     folder name on the left (wrapping when long), image counts
+     pinned to the right edge and never squeezed, selection shown
+     by the highlight/check and the import button label only. */
+  #camView.is-landscape #megaSheet{width:min(50%,600px)}
+  #camView:not(.is-landscape) #megaSheet{left:0;right:0;width:auto;
+    max-height:min(68%,620px)}
+  #megaSheet .sheet-head b{font-size:15px}
+  #megaSheet .note{font-size:12px;line-height:1.6}
+  .mega-status:empty{display:none}
+  #megaTree{width:100%;padding:5px}
+  .mega-tree-head{margin:0 0 6px}
+  .mega-tree-head b{font-size:13.5px}
+  .mega-tree-row{width:100%;margin:1px 0}
+  .mega-tree-toggle{flex-basis:30px;min-height:44px;font-size:13px}
+  .mega-tree-select{min-height:44px;gap:7px;padding:5px 8px}
+  .mega-tree-select .mega-folder-icon svg{width:18px;height:15px}
+  .mega-tree-text{display:flex;align-items:baseline;gap:8px}
   .mega-tree-name{flex:1 1 auto;min-width:0;white-space:normal;
-    overflow-wrap:anywhere;line-height:1.35}
+    overflow-wrap:anywhere;line-height:1.3;font-size:13.5px}
   .mega-tree-count{flex:0 0 auto;margin-top:0;text-align:right;
-    white-space:nowrap}
+    white-space:nowrap;font-size:10.5px}
+  .mega-tree-check{flex-basis:16px;font-size:13px}
+  .mega-tree-actions{margin-top:8px}
+  .mega-tree-actions button{min-height:46px;font-size:13.5px;padding:6px 10px}
 
   /* ===== MEGA background download badge =====
      Picking a folder closes the sheet and downloads in the background
@@ -972,6 +985,39 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .strip-thumb .smark{z-index:2;pointer-events:none}
   .strip-thumb .sdel{z-index:3}
+
+  /* ===== smaller label, tools right-aligned, list to the bottom =====
+     Label overlay drops a step (clamp max 11.5px -> 9.5px, scale
+     10.5cqw -> 8.8cqw) and tightens its padding; still one line with
+     ellipsis, and the done mark / selected border stay clear of it.
+     Landscape: the anime list now spans both grid rows, all the way
+     to the bottom of the stage beside the tool bar, so the tool bar
+     row starts after the list column and spans only the preview +
+     shutter-rail columns. Inside it, the whole tool group
+     （重ね/点滅/輪郭/格子/水平/ライト/完了 plus the 濃さ slider,
+     no auto margin between them any more) is packed to the right
+     end of the bar. The shutter rail occupies row 1 only; its
+     bottom padding no longer needs the home-indicator clearance
+     (the tool bar below it carries that), so lens pills / shutter /
+     iOSカメラ / zoom readout keep their room. The list column keeps
+     its bottom safe-area padding, so thumbnails scroll clear of the
+     home indicator. Portrait is unchanged apart from the label. */
+  #camView .strip-thumb .slabel,
+  #camView.is-landscape .strip-thumb .slabel{
+    padding:1px 3px;line-height:1.2;
+    font-size:9px;font-size:clamp(8px,8.8cqw,9.5px)}
+  #camView.is-landscape #stripWrap{grid-row:1/3;grid-column:1}
+  #camView.is-landscape #shutterArea{grid-row:1;grid-column:3}
+  #camView.is-landscape #toolBar{grid-row:2;grid-column:2/4;
+    justify-content:flex-end;margin-left:6px}
+  /* the bar now reaches the right edge, so its right margin carries
+     the island-side inset the rail column used to absorb */
+  #camView.is-landscape:not(.rot-cw) #toolBar{
+    margin-left:6px;margin-right:calc(8px + var(--sa-r))}
+  #camView.is-landscape #opacityCtl{margin-left:0;flex:0 1 210px}
+  #camView.is-landscape:not(.rot-cw) #shutterArea{padding-bottom:8px}
+  body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #shutterArea{
+    padding-bottom:8px}
 </style>
 </head>
 <body>
@@ -1207,7 +1253,7 @@
     <div class="sheet-body">
       <div id="megaLinkStep">
         <label class="cap" for="megaLinkInput">MEGA共有リンクで読み込む（試作）</label>
-        <p class="note" style="margin:0 0 8px">MEGAアプリでフォルダの「…」→「リンクを共有」で作ったリンクを貼ると、<b>フォルダの一覧</b>が表示されるよ。読み込むフォルダを選んで「読み込む」を押すと、<b>プレビューに戻って裏でダウンロード</b>するよ（進み具合は上の「MEGA ○/○」に出るよ。サブフォルダはフォルダ名ごとに場所が分かれるよ）。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
+        <p class="note" style="margin:0 0 8px">MEGAアプリでフォルダの「…」→「リンクを共有」で作ったリンクを貼ると、<b>フォルダの一覧</b>が表示されるよ。<b>#の後ろの鍵まで含んだリンク</b>を貼ってね。パスワード付きリンクには対応していないよ。</p>
         <input type="text" id="megaLinkInput" placeholder="https://mega.nz/folder/…#…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
         <div class="row" style="margin-top:8px">
           <button type="button" class="primary grow" id="megaLinkBtn">フォルダ一覧を表示</button>
@@ -1221,7 +1267,7 @@
         <p class="note" style="margin:0 0 12px">共有リンクは、<b>リンクを知っている人なら誰でもそのフォルダを見られる</b>よ。貼ったリンクは再読み込み用に<b>この端末の中だけ</b>に保存されるよ（上のリストから削除できるよ）。</p>
       </div>
       <div id="megaTreeStep" class="hidden">
-        <div class="mega-tree-head"><b id="megaTreeTitle">フォルダ一覧</b><span class="note" id="megaTreeHint">読み込むフォルダを選んでね</span></div>
+        <div class="mega-tree-head"><b id="megaTreeTitle">フォルダ一覧</b></div>
         <div id="megaTree" role="tree" aria-label="MEGAのフォルダ一覧"></div>
         <div id="megaProgressWrap" class="hidden" style="margin-top:10px">
           <div class="progress"><i id="megaProgressBar"></i></div>
@@ -2481,12 +2527,6 @@ function updateMegaTreeActions(){
   }else{
     btn.disabled=true; btn.textContent="フォルダを選んでね";
   }
-  var hint=$("megaTreeHint");
-  if(hint) hint.textContent=downloading
-    ?"裏でダウンロード中。別のフォルダも選べるよ"
-    :(sel?"読み込むとプレビューに戻るよ"
-      :(megaLastSummary?"結果だよ。別のフォルダも選べるよ"
-        :"読み込むフォルダを選んでね"));
   updateMegaProgressUI();
 }
 var MEGA_FOLDER_SVG='<svg width="22" height="18" viewBox="0 0 24 20" fill="none" aria-hidden="true"><path d="M2 4a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
@@ -2503,7 +2543,7 @@ function renderMegaTree(){
     var row=document.createElement("div");
     row.className="mega-tree-row";
     /* indent per level, capped so deep nesting can't eat the name */
-    row.style.paddingLeft=(Math.min(depth,8)*14)+"px";
+    row.style.paddingLeft=(Math.min(depth,8)*11)+"px";
     row.setAttribute("role","treeitem");
     row.setAttribute("aria-level",String(depth+1));
     if(model.children.length){
@@ -2543,9 +2583,9 @@ function renderMegaTree(){
       megaTreeState.selected=model;
       megaSelectionSeq++;
       renderMegaTree();
-      megaStatus("「"+megaModelName(model)+"」を選んだよ（"+
-        megaFolderCountText(model)+"）"+
-        (megaIsDownloading()?"。「待ちに追加」で裏の列に入るよ":""));
+      /* no "selected" comment: highlight + button label show it;
+         keep only live download progress in the status line */
+      megaStatus(megaIsDownloading()?megaDownloadStatusText():"");
     });
     row.appendChild(sel);
     box.appendChild(row);
@@ -2654,11 +2694,10 @@ function loadMegaTree(rawUrl){
       megaStatus("画像が入っていなかったよ"+
         (model.skipped?"（画像以外 "+model.skipped+"件だけだったよ）":"")+
         "。「別のリンク」で戻れるよ"+bgNote(),true);
-    }else if(megaTreeState.selected){
-      megaStatus("「"+megaModelName(model)+"」を読み込む準備ができたよ（"+
-        megaFolderCountText(model)+"）"+bgNote());
     }else{
-      megaStatus("読み込みたいフォルダを選んでね（全体で配下"+model.total+"枚）"+bgNote());
+      /* no explanatory comment over the tree; errors above and
+         live download progress are the only status text */
+      megaStatus(megaIsDownloading()?megaDownloadStatusText():"");
     }
   }).catch(function(err){
     finishLoad();
@@ -3232,8 +3271,11 @@ function effectiveRotate(){
    the preview never grows at the list's expense. Everything left
    after the shutter rail and that preview width goes to the anime
    list column, so there are no black pillarbox bars beside the
-   frame. The rail track formula is unchanged, so its width/position
-   and safe-area handling are exactly as before. */
+   frame. The rail is slimmer than before (112px content cap; the
+   lens column, shutter, iOSカメラ button and zoom pill still fit
+   with the safe-area inset added on top), and when the frame is
+   height-limited it gives up a further 18px of width — both go to
+   the list column. */
 function updateLandscapeColumns(landscape){
   var cam=$("camView");
   if(!landscape){ cam.style.removeProperty("--list-col-w"); return; }
@@ -3259,9 +3301,17 @@ function updateLandscapeColumns(landscape){
     /* left safe-area inset, recovered from the list column's padding
        (4px + inset in true landscape, plain 4px in manual rotate) */
     var saL=Math.max(0,(parseFloat(getComputedStyle(strip).paddingLeft)||0)-4);
-    var minList=Math.max(72,Math.min(0.126*gridW,96))+saL;
+    var minList=Math.max(72,Math.min(0.15*gridW,124))+saL;
     var availCol=gridW-minList-railW;
     var previewW=Math.min(row1H*16/9,availCol-16);
+    /* widen the list a little more at the preview's expense, but
+       only when the frame is (nearly) height-limited — the phone
+       landscape case — so the frame still fills its column
+       edge-to-edge with no black side bars; it just sits a few px
+       shorter in the row. On a wide desktop stage the preview is
+       width-capped far below the height limit and keeps its size
+       (the slimmer rail already widens the list there). */
+    if(previewW>=row1H*16/9-24) previewW-=18;
     previewW=Math.max(160,previewW);
     var listW=gridW-railW-previewW;
     if(listW<minList) listW=minList;
