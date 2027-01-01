@@ -830,6 +830,24 @@
   /* rotate toggle while the device itself is landscape: manual rotation
      is not applied, so the button reads as inactive, not ON */
   #rotateBtn:disabled{opacity:.55;cursor:default;transform:none}
+
+  /* ===== landscape: layout shifted right, opacity slider right-aligned =====
+     True landscape (home-screen standalone / Safari, not the host's
+     manual-rotate stage): add a 28px left offset to the top bar and the
+     main grid, taken out of the preview column's slack. The list panel
+     and top buttons move 28px right (clear of the Dynamic Island on
+     the left edge), the centred 16:9 frame moves ~14px right, and the
+     shutter rail keeps its width and right edge, so shutter / lens
+     pills / iOSカメラを開く / zoom readout cannot clip. Safe-area
+     insets still widen the side columns exactly as before, and the
+     manual-rotate host layout is untouched.
+     Tool bar (all landscape): the 重ね/点滅/... buttons stay packed
+     left and the 濃さ label + slider group is pushed to the right end
+     of the bar with an auto left margin. */
+  #camView.is-landscape:not(.rot-cw) .cam-top{
+    padding-left:calc(8px + var(--sa-l) + 28px)}
+  #camView.is-landscape:not(.rot-cw) .cam-main{padding-left:28px}
+  #camView.is-landscape #opacityCtl{margin-left:auto}
 </style>
 </head>
 <body>
