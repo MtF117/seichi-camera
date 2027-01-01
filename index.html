@@ -917,6 +917,29 @@
   #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
 
+  /* ===== settings sheet: tabs, about 1/3 of the stage in landscape =====
+     Settings used to be one long scroll. Four tabs （基本／読み込み／
+     MEGA同期／その他） keep each panel short; the sheet body scrolls
+     internally only when a panel still overflows. Landscape width is
+     ~1/3 of the stage (a % of #camView, like the MEGA sheet, so the
+     manually-rotated stage gets the same proportion), floored so the
+     tab labels and inputs stay usable on a phone. Portrait keeps the
+     full-width bottom sheet, taller so panels fit without jumping. */
+  #camView.is-landscape #settingsSheet{width:clamp(300px,34%,440px)}
+  #camView:not(.is-landscape) #settingsSheet{height:min(92%,780px);max-height:92%}
+  #settingsSheet .sheet-body{flex:1 1 auto;min-height:0}
+  .settings-tabs{display:flex;gap:6px;padding:8px 14px 6px;flex:0 0 auto}
+  .settings-tabs button{flex:1 1 0;min-width:0;min-height:44px;
+    padding:6px 2px;font-size:13.5px;white-space:nowrap}
+  .settings-tabs button.active{border-color:var(--accent);
+    color:var(--accent);background:#12242c}
+  .settings-tab-panel[hidden]{display:none}
+  #camView.is-landscape:not(.rot-cw) .settings-tabs{
+    padding-right:calc(14px + var(--sa-r))}
+  #camView:not(.is-landscape):not(.rot-cw) .settings-tabs{
+    padding-left:calc(14px + var(--sa-l));
+    padding-right:calc(14px + var(--sa-r))}
+
   /* ===== MEGA sheet: half-screen folder tree, smaller type =====
      Landscape: the sheet (link paste, saved links and the folder
      tree alike, so it doesn't jump width between steps) takes about
@@ -1308,21 +1331,21 @@
   <!-- settings sheet -->
   <section class="sheet" id="settingsSheet" aria-label="設定">
     <div class="sheet-head"><b>設定</b><button type="button" class="sheet-close" data-close>閉じる</button></div>
+    <div class="settings-tabs" role="tablist" aria-label="設定の分類">
+      <button type="button" role="tab" data-settings-tab="basic" aria-selected="true">基本</button>
+      <button type="button" role="tab" data-settings-tab="import" aria-selected="false">読み込み</button>
+      <button type="button" role="tab" data-settings-tab="mega" aria-selected="false">MEGA同期</button>
+      <button type="button" role="tab" data-settings-tab="other" aria-selected="false">その他</button>
+    </div>
     <div class="sheet-body">
       <p class="note sheet-status" id="settingsStatus" role="status"></p>
+      <div class="settings-tab-panel" data-settings-panel="basic">
       <label class="cap" for="placeInput">場所名（書き出しフォルダ名になります）</label>
       <input type="text" id="placeInput" placeholder="例：レインボープロムナード" autocomplete="off">
       <p class="note" style="margin:8px 0 0">フォルダやZIPから読み込むと、フォルダ名を自動で入れるよ。
       自分で入力すると全部その名前で書き出して、空欄に戻すと読み込んだフォルダごとに分かれるよ。
       MEGAからファイルを選ぶときはフォルダ名が渡らないことがあるので、先に場所名を入れておくのがおすすめ。</p>
       <div style="height:14px"></div>
-      <label class="cap">読み込み（その他の方法・案内）</label>
-      <p class="note" style="margin:0 0 10px">左上の<b>「ファイル」</b>はMEGA／ファイルから画像・ZIPを複数選択、<b>「MEGAリンク」</b>は共有リンクを貼るとフォルダ一覧が出て、選んだフォルダを読み込む入口だよ。フォルダ／ZIPから読み込むときと、写真から選びたいときは、ここのボタンを使ってね。</p>
-      <button type="button" class="sheet-big" id="pickPhotoBtn">写真から選ぶ</button>
-      <p class="import-hint">「ファイル」でMEGAの場所フォルダを開くときは、右上「…」→「選択」→複数タップ→「開く」</p>
-      <label class="cap">フォルダ／ZIPで読み込む</label>
-      <p class="note" style="margin:0 0 8px">場所フォルダごと読み込む入口だよ。iPhoneではフォルダそのものは選べないので、場所フォルダをZIPにして選んでね（ZIPの中のフォルダ名が場所名になるよ）。PCではフォルダごと選べるよ。</p>
-      <button type="button" class="sheet-big" id="importFolderBtn" title="フォルダごと選ぶ">フォルダ</button>
       <label class="cap">並び順</label>
       <div class="seg" id="sortSeg">
         <button type="button" data-sort="episode">話数・時刻順</button>
@@ -1330,6 +1353,36 @@
         <button type="button" data-sort="name">ファイル名順</button>
       </div>
       <p class="note" style="margin:8px 0 12px">アルバムの手動並び替え順そのものはiOSから取得できないため、アルバムの並び順に1枚ずつタップして選ぶと「読み込んだ順」でその順番になります。左の一覧と前へ／次へも選んだ順番になるよ。あとから追加で読み込んだ分は「読み込んだ順」の後ろに付くよ。</p>
+      <label class="cap">保存ファイル名の付け方</label>
+      <div class="seg" id="namingSeg">
+        <button type="button" data-mode="same">同名（Excel対応）</button>
+        <button type="button" data-mode="real">_real を付ける</button>
+      </div>
+      <p class="note" id="namingNote" style="margin:8px 0 0"></p>
+      <div class="toggles">
+        <button type="button" id="rollBtn">撮影後にカメラロールへ保存：ON</button>
+        <button type="button" id="gpsBtn">位置情報を記録：OFF</button>
+        <button type="button" id="autoBtn">撮影後に次の未撮影へ：OFF</button>
+      </div>
+      <p class="note" style="margin:0">カメラロールへ保存がONだと、撮影直後に共有シートが開くよ。そこで<b>「画像を保存」</b>を押すとカメラロール（写真）に入るよ（Webからは無言では保存できないので、この1タップだけお願いね）。キャンセルしても写真はこの画面に残るし、確認画面の「カメラロールに保存」からやり直せるよ。「この画面で純正撮影」で撮った写真も同じだよ。<br>
+      位置情報はONのときだけ、manifest.csv に緯度・経度を書く（写真のEXIFには入れない）。</p>
+      <div style="height:14px"></div>
+      <label class="cap">カットの表示</label>
+      <div class="seg" id="filterSeg">
+        <button type="button" data-filter="all">すべて</button>
+        <button type="button" data-filter="unshot">未撮影のみ</button>
+      </div>
+      <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
+      <div style="height:14px"></div>
+      </div>
+      <div class="settings-tab-panel" data-settings-panel="import" hidden>
+      <label class="cap">読み込み（その他の方法・案内）</label>
+      <p class="note" style="margin:0 0 10px">左上の<b>「ファイル」</b>はMEGA／ファイルから画像・ZIPを複数選択、<b>「MEGAリンク」</b>は共有リンクを貼るとフォルダ一覧が出て、選んだフォルダを読み込む入口だよ。フォルダ／ZIPから読み込むときと、写真から選びたいときは、ここのボタンを使ってね。</p>
+      <button type="button" class="sheet-big" id="pickPhotoBtn">写真から選ぶ</button>
+      <p class="import-hint">「ファイル」でMEGAの場所フォルダを開くときは、右上「…」→「選択」→複数タップ→「開く」</p>
+      <label class="cap">フォルダ／ZIPで読み込む</label>
+      <p class="note" style="margin:0 0 8px">場所フォルダごと読み込む入口だよ。iPhoneではフォルダそのものは選べないので、場所フォルダをZIPにして選んでね（ZIPの中のフォルダ名が場所名になるよ）。PCではフォルダごと選べるよ。</p>
+      <button type="button" class="sheet-big" id="importFolderBtn" title="フォルダごと選ぶ">フォルダ</button>
       <p class="note warnbox" style="margin:0 0 12px">「開く」がグルグル回り続けるのは、まだダウンロードしていないファイルをMEGAから1枚ずつ取得していることが多いよ。
       <b>12枚くらいでも止まることがある</b>よ。先に<b>MEGAアプリで場所フォルダをダウンロード（オフライン保存）</b>してから選ぶと速いよ。
       MEGAのフォルダごとなら、<b>ZIPでダウンロードして設定の「フォルダ/ZIP」</b>で選ぶか、左上の<b>「MEGAリンク」</b>にフォルダの共有リンクを貼るのが確実だよ。</p>
@@ -1353,20 +1406,37 @@
         MEGAアプリのパスコードが有効だと、ファイルから開けないことがあるよ。そのときはMEGAアプリ側で一度開くか、パスコード設定を確認してね。</p>
       </div>
       <div style="height:14px"></div>
-      <label class="cap">保存ファイル名の付け方</label>
-      <div class="seg" id="namingSeg">
-        <button type="button" data-mode="same">同名（Excel対応）</button>
-        <button type="button" data-mode="real">_real を付ける</button>
+      <p class="note" id="cacheNote" style="margin:10px 0 8px">画像キャッシュ：確認中…</p>
+      <button type="button" class="warn sheet-big" id="clearCacheBtn">キャッシュを消す</button>
       </div>
-      <p class="note" id="namingNote" style="margin:8px 0 0"></p>
-      <div class="toggles">
-        <button type="button" id="rollBtn">撮影後にカメラロールへ保存：ON</button>
-        <button type="button" id="gpsBtn">位置情報を記録：OFF</button>
-        <button type="button" id="autoBtn">撮影後に次の未撮影へ：OFF</button>
+      <div class="settings-tab-panel" data-settings-panel="mega" hidden>
+      <label class="cap">MEGAクラウド同期（完了／未完了）</label>
+      <p class="note" id="megaSyncStatus" role="status">未ログイン</p>
+      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（MEGAの「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。共有リンクの読み込みはログインなしのまま使えるよ。</p>
+      <div id="megaSyncLoggedOut">
+        <label class="cap" for="megaSyncEmail">MEGAのメールアドレス</label>
+        <input type="email" id="megaSyncEmail" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
+        <div style="height:10px"></div>
+        <label class="cap" for="megaSyncPassword">MEGAのパスワード</label>
+        <input type="password" id="megaSyncPassword" placeholder="パスワード（保存しません）" autocomplete="current-password">
+        <div style="height:10px"></div>
+        <label class="cap" for="megaSyncCode">2段階認証コード（設定している人だけ）</label>
+        <input type="text" id="megaSyncCode" placeholder="6桁コード（保存しません）" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric">
+        <div style="height:10px"></div>
+        <button type="button" class="primary sheet-big" id="megaSyncLoginBtn">MEGAにログインして同期</button>
       </div>
-      <p class="note" style="margin:0">カメラロールへ保存がONだと、撮影直後に共有シートが開くよ。そこで<b>「画像を保存」</b>を押すとカメラロール（写真）に入るよ（Webからは無言では保存できないので、この1タップだけお願いね）。キャンセルしても写真はこの画面に残るし、確認画面の「カメラロールに保存」からやり直せるよ。「この画面で純正撮影」で撮った写真も同じだよ。<br>
-      位置情報はONのときだけ、manifest.csv に緯度・経度を書く（写真のEXIFには入れない）。</p>
+      <div id="megaSyncLoggedIn" class="hidden">
+        <p class="note" id="megaSyncAccount" style="margin:0 0 10px"></p>
+        <div class="row">
+          <button type="button" class="primary grow" id="megaSyncNowBtn">今すぐ同期</button>
+          <button type="button" class="warn" id="megaSyncLogoutBtn">ログアウト</button>
+        </div>
+      </div>
+      <label class="check-row" for="megaSyncRemember"><input type="checkbox" id="megaSyncRemember" checked aria-label="ログイン状態をこの端末に保存">ログイン状態をこの端末に保存</label>
+      <p class="note" style="margin:0">保存するのはセッション情報だけで、パスワードは保存しません。ログアウトすると消えます。オフにすると、閉じるたびに再ログインが必要だよ。</p>
       <div style="height:14px"></div>
+      </div>
+      <div class="settings-tab-panel" data-settings-panel="other" hidden>
       <label class="cap">iOSカメラアプリを開く（シャッター横のボタン）</label>
       <p class="note" style="margin:0 0 8px">iOSにはカメラアプリを直接開くURLがないので、Appleの<b>ショートカット</b>経由で開くよ。最初に1回だけ作ってね。</p>
       <div class="help" style="margin:0 0 10px;border-top:none;padding-top:0">
@@ -1395,48 +1465,15 @@
       ただし<b>重ね表示とレンズ・ズーム設定は引き継げない</b>よ。画角は撮影シート側で合わせてね。
       クロップで切り取った分があるときだけ、元画像を _wide として一緒に保存するよ。</p>
       <div style="height:14px"></div>
-      <label class="cap">カットの表示</label>
-      <div class="seg" id="filterSeg">
-        <button type="button" data-filter="all">すべて</button>
-        <button type="button" data-filter="unshot">未撮影のみ</button>
-      </div>
-      <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
-      <div style="height:14px"></div>
-      <label class="cap">MEGAクラウド同期（完了／未完了）</label>
-      <p class="note" id="megaSyncStatus" role="status">未ログイン</p>
-      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（MEGAの「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。共有リンクの読み込みはログインなしのまま使えるよ。</p>
-      <div id="megaSyncLoggedOut">
-        <label class="cap" for="megaSyncEmail">MEGAのメールアドレス</label>
-        <input type="email" id="megaSyncEmail" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
-        <div style="height:10px"></div>
-        <label class="cap" for="megaSyncPassword">MEGAのパスワード</label>
-        <input type="password" id="megaSyncPassword" placeholder="パスワード（保存しません）" autocomplete="current-password">
-        <div style="height:10px"></div>
-        <label class="cap" for="megaSyncCode">2段階認証コード（設定している人だけ）</label>
-        <input type="text" id="megaSyncCode" placeholder="6桁コード（保存しません）" autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric">
-        <div style="height:10px"></div>
-        <button type="button" class="primary sheet-big" id="megaSyncLoginBtn">MEGAにログインして同期</button>
-      </div>
-      <div id="megaSyncLoggedIn" class="hidden">
-        <p class="note" id="megaSyncAccount" style="margin:0 0 10px"></p>
-        <div class="row">
-          <button type="button" class="primary grow" id="megaSyncNowBtn">今すぐ同期</button>
-          <button type="button" class="warn" id="megaSyncLogoutBtn">ログアウト</button>
-        </div>
-      </div>
-      <label class="check-row" for="megaSyncRemember"><input type="checkbox" id="megaSyncRemember" checked aria-label="ログイン状態をこの端末に保存">ログイン状態をこの端末に保存</label>
-      <p class="note" style="margin:0">保存するのはセッション情報だけで、パスワードは保存しません。ログアウトすると消えます。オフにすると、閉じるたびに再ログインが必要だよ。</p>
-      <div style="height:14px"></div>
       <label class="cap">保存データ（この端末の中だけ）</label>
       <p class="note" id="persistNote" style="margin:0 0 8px">読み込んだカットと撮った実写はこの端末の中に保存されて、閉じても次に開いたときそのまま戻るよ。フォルダを読み込むと一覧はリセットされるけど、完了／未完了は残るよ。ブラウザとホーム画面では保存場所が分かれることがあるよ。</p>
       <button type="button" class="warn sheet-big" id="clearSavedBtn">保存データを消す</button>
       <p class="note" id="doneStateNote" style="margin:10px 0 8px">完了状態の保存：確認中…</p>
       <button type="button" class="warn sheet-big" id="clearDoneBtn">完了状態を消す</button>
-      <p class="note" id="cacheNote" style="margin:10px 0 8px">画像キャッシュ：確認中…</p>
-      <button type="button" class="warn sheet-big" id="clearCacheBtn">キャッシュを消す</button>
       <p class="note warnbox" style="margin-top:14px">カットと実写の保存はこの端末の中だけだよ（MEGA同期がオンのときだけ、完了／未完了の記録がMEGAクラウドにも保存されるよ）。大事な写真は「書き出し」からZIPや共有でも保存してね。
       画像はどこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
+      </div>
     </div>
   </section>
 
@@ -1576,7 +1613,7 @@ var $=function(id){return document.getElementById(id)};
    really rotates there, so the layout must follow the device, and a
    saved host setting can never force pseudo-landscape on a GitHub /
    home-screen first launch. */
-var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く",megaSyncRemember:true};
+var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く",megaSyncRemember:true,settingsTab:"basic"};
 var settingsMigrated=false;
 try{
   var saved=JSON.parse(localStorage.getItem("seichi-cam-settings")||"{}");
@@ -1595,6 +1632,9 @@ if(settings.rotateBrowser!==0&&settings.rotateBrowser!==1)
    "name" (ファイル名順, natural). Anything else falls back to episode. */
 if(["episode","import","name"].indexOf(settings.sortMode)<0)
   settings.sortMode="episode";
+/* settings sheet tab: basic / import / mega / other */
+if(["basic","import","mega","other"].indexOf(settings.settingsTab)<0)
+  settings.settingsTab="basic";
 function saveSettings(){ try{localStorage.setItem("seichi-cam-settings",JSON.stringify(settings))}catch(e){} }
 if(settingsMigrated) saveSettings();
 
@@ -1761,6 +1801,30 @@ document.querySelectorAll("[data-close]").forEach(function(b){
 });
 $("sheetBackdrop").addEventListener("click",closeSheets);
 $("exportBtn").addEventListener("click",function(){openSheet("exportSheet")});
+/* settings tabs （基本／読み込み／MEGA同期／その他）: only the chosen
+   panel shows, the sheet body scrolls internally if it overflows,
+   and the choice persists with the other settings. */
+function showSettingsTab(tab){
+  if(["basic","import","mega","other"].indexOf(tab)<0) tab="basic";
+  settings.settingsTab=tab;
+  document.querySelectorAll("[data-settings-tab]").forEach(function(b){
+    var on=b.getAttribute("data-settings-tab")===tab;
+    b.classList.toggle("active",on);
+    b.setAttribute("aria-selected",on?"true":"false");
+  });
+  document.querySelectorAll("[data-settings-panel]").forEach(function(p){
+    p.hidden=p.getAttribute("data-settings-panel")!==tab;
+  });
+  var body=$("settingsSheet").querySelector(".sheet-body");
+  if(body) body.scrollTop=0;
+}
+document.querySelectorAll("[data-settings-tab]").forEach(function(b){
+  b.addEventListener("click",function(){
+    showSettingsTab(b.getAttribute("data-settings-tab"));
+    saveSettings();
+  });
+});
+showSettingsTab(settings.settingsTab);
 $("settingsBtn").addEventListener("click",function(){openSheet("settingsSheet")});
 /* top-left MEGAリンク opens the shared-link paste sheet directly;
    フォルダ/ZIP import lives in the settings sheet instead */
@@ -2363,7 +2427,9 @@ function addImportItems(items,route){
       }
       renderList();
     }else if(errors.length||skipped){
-      /* picked from the top-left buttons: show why nothing loaded */
+      /* picked from the top-left buttons: show why nothing loaded
+         (the import status lives on the 読み込み tab) */
+      showSettingsTab("import"); saveSettings();
       openSheet("settingsSheet");
     }
     toast(added?summary:(errors[0]||summary));
@@ -6335,6 +6401,82 @@ function megaSyncIsBrokenSyncFileError(err){
   return /MAC verification|decrypt|同期ファイルの中身|同期ファイルの形/i
     .test(msg);
 }
+/* MEGAsync renames colliding copies to seichi-camera-sync(1).json,
+   (2), ... (sometimes with a space). Those are the same sync file
+   for cleanup purposes; anything else in the folder is left alone. */
+function megaSyncIsSyncFileName(name){
+  return /^seichi-camera-sync(?: ?\(\d+\))?\.json$/.test(name||"");
+}
+/* MEGA file fingerprint (node attribute "c"), as computed by the
+   official SDK (meganz/sdk src/filefingerprint.cpp) and webclient.
+   megajs never sets it, and without it MEGAsync refuses to sync
+   the file down (「ファイルのフィンガープリントがありません」).
+   Format: base64url(no padding) of 16 CRC bytes + Serialize64
+   (mtime): a byte count followed by the mtime in little-endian.
+   The 16 bytes are four int32 lanes: a file of <=16 bytes is
+   stored verbatim NUL-padded; <=8192 bytes is split in quarters
+   with a CRC32 (IEEE, poly 0xEDB88320) per quarter; larger files
+   feed each lane 32 sparse 64-byte blocks at offsets
+   floor((size-64)*(lane*32+j)/127). Each lane CRC is stored
+   big-endian (the SDK's htonl). There is no separate mtime
+   attribute: the mtime lives inside the fingerprint. */
+var megaSyncCrcTable=null;
+function megaSyncCrc32Update(state,bytes,start,end){
+  if(!megaSyncCrcTable){
+    megaSyncCrcTable=[];
+    for(var n=0;n<256;n++){
+      var c=n;
+      for(var k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);
+      megaSyncCrcTable[n]=c>>>0;
+    }
+  }
+  var crc=state>>>0;
+  for(var i=start;i<end;i++)
+    crc=megaSyncCrcTable[(crc^bytes[i])&0xFF]^(crc>>>8);
+  return crc>>>0;
+}
+function megaSyncFingerprint(bytes,mtimeSec){
+  var size=bytes.length, buf=[], i, j;
+  for(i=0;i<16;i++) buf.push(0);
+  function putCrc(lane,value){
+    buf[lane*4]=(value>>>24)&0xFF;
+    buf[lane*4+1]=(value>>>16)&0xFF;
+    buf[lane*4+2]=(value>>>8)&0xFF;
+    buf[lane*4+3]=value&0xFF;
+  }
+  if(size<=16){
+    for(i=0;i<size;i++) buf[i]=bytes[i];
+  }else if(size<=8192){
+    for(i=0;i<4;i++){
+      var begin=Math.floor(i*size/4), end=Math.floor((i+1)*size/4);
+      putCrc(i,megaSyncCrc32Update(0xFFFFFFFF,bytes,begin,end)^
+        0xFFFFFFFF);
+    }
+  }else{
+    for(i=0;i<4;i++){
+      var state=0xFFFFFFFF;
+      for(j=0;j<32;j++){
+        var offset=Math.floor((size-64)*(i*32+j)/127);
+        state=megaSyncCrc32Update(state,bytes,offset,offset+64);
+      }
+      putCrc(i,state^0xFFFFFFFF);
+    }
+  }
+  var mtime=Math.max(0,Math.floor(mtimeSec||0)), tail=[];
+  while(mtime>0){ tail.push(mtime%256); mtime=Math.floor(mtime/256); }
+  buf.push(tail.length);
+  for(i=0;i<tail.length;i++) buf.push(tail[i]);
+  var alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ"+
+    "abcdefghijklmnopqrstuvwxyz0123456789-_", out="";
+  for(i=0;i<buf.length;i+=3){
+    var a=buf[i], b=(i+1<buf.length)?buf[i+1]:0,
+      c=(i+2<buf.length)?buf[i+2]:0;
+    out+=alphabet[a>>2]+alphabet[((a<<4)|(b>>4))&63];
+    if(i+1<buf.length) out+=alphabet[((b<<2)|(c>>6))&63];
+    if(i+2<buf.length) out+=alphabet[c&63];
+  }
+  return out;
+}
 /* MEGA-SYNC-CORE-END */
 
 var megaSyncStorage=null, megaSyncEmail="", megaSyncBusy=false,
@@ -6364,8 +6506,13 @@ function megaSyncDiagText(){
   if(megaSyncLastUpload){
     var u=megaSyncLastUpload;
     base+=" file="+(u.nodeId||"-")+" "+u.size+"B method="+u.method+
+      " fingerprint="+(u.fingerprint?"present":"absent")+
+      (u.fingerprintRepaired?"(repaired)":"")+
+      " duplicates="+(u.duplicates||0)+
       " deleted="+u.deleted+
-      (u.deleteFailed?" deleteFailed="+u.deleteFailed:"")+
+      (u.deleteFailed?" deleteFailed="+u.deleteFailed+
+        (u.deleteErrors&&u.deleteErrors.length?
+          " ("+u.deleteErrors.join(" / ")+")":""):"")+
       (u.broken?" brokenRepaired="+u.broken:"");
   }
   return base;
@@ -6449,7 +6596,7 @@ function megaSyncFindFolder(storage){
     folders.sort(function(a,b){
       function hasSync(f){
         return (f.children||[]).some(function(c){
-          return !c.directory&&c.name===MEGA_SYNC_FILE;
+          return !c.directory&&megaSyncIsSyncFileName(c.name);
         })?1:0;
       }
       return (hasSync(b)-hasSync(a))||
@@ -6462,8 +6609,10 @@ function megaSyncFindFolder(storage){
     "同期フォルダを作れなかったよ。そのファイルを移動してね"));
   return storage.root.mkdir(MEGA_SYNC_FOLDER);
 }
-/* Download every same-name sync file (newest first) and merge all
-   readable ones. A file that cannot be decrypted / verified /
+/* Download every sync file (the plain name plus MEGAsync-renamed
+   (1)/(2) duplicates, newest first) and merge all readable ones,
+   so no 完了／未完了 record is lost when the duplicates are
+   deleted after the upload. A file that cannot be decrypted / verified /
    parsed is reported in `broken` instead of aborting the sync:
    the upload that follows replaces it and deletes it, which is
    the repair path for files written by the old truncated upload.
@@ -6472,7 +6621,7 @@ function megaSyncFindFolder(storage){
 function megaSyncDownloadRemote(folder){
   var seen={}, files=[];
   (folder.children||[]).forEach(function(child){
-    if(child.directory||child.name!==MEGA_SYNC_FILE) return;
+    if(child.directory||!megaSyncIsSyncFileName(child.name)) return;
     var key=child.nodeId||("obj"+files.length);
     if(seen[key]) return;
     seen[key]=true; files.push(child);
@@ -6504,9 +6653,11 @@ function megaSyncDownloadRemote(folder){
   });
 }
 /* Upload the new file first, then permanently delete the previous
-   one(s) (readable duplicates and broken leftovers alike): a
-   failed upload never leaves the account without a sync file,
-   and exactly one seichi-camera-sync.json remains afterwards.
+   one(s) (readable duplicates, MEGAsync-renamed (1)/(2) copies
+   and broken leftovers alike): a failed upload never leaves the
+   account without a sync file, and exactly one
+   seichi-camera-sync.json remains afterwards. megajs
+   delete(true) sends {a:"d"} (permanent), not a trash move.
    The payload MUST go up as bytes, never as a string: megajs
    _upload() overwrites opt.size with source.length, which for a
    string is the UTF-16 character count, not the UTF-8 byte count.
@@ -6514,12 +6665,21 @@ function megaSyncDownloadRemote(folder){
    declared and sent too few bytes — the ciphertext was truncated
    while the node key's MAC covered the full text, and official
    clients (MEGAsync) reported a decryption error. A Uint8Array's
-   length is its byte count, so size, ciphertext and MAC agree. */
+   length is its byte count, so size, ciphertext and MAC agree.
+   The upload also carries the MEGA file fingerprint as node
+   attribute "c" (megajs passes opt.attributes through to the
+   encrypted attribute JSON and adds "n" itself): without it
+   MEGAsync reports 「ファイルのフィンガープリントがありません」
+   and will not download the file into a synced folder. The
+   fingerprint mtime is the payload's updatedAt (seconds). */
 function megaSyncUpload(folder,payload,oldFiles,brokenCount){
   var json=JSON.stringify(payload);
   var bytes=new TextEncoder().encode(json);
+  var fingerprint=megaSyncFingerprint(bytes,
+    Math.floor((payload.updatedAt||Date.now())/1000));
   var stream=folder.upload(
-    {name:MEGA_SYNC_FILE,size:bytes.length},bytes);
+    {name:MEGA_SYNC_FILE,size:bytes.length,
+     attributes:{c:fingerprint}},bytes);
   var uploadedPromise=new Promise(function(resolve,reject){
     var settled=false;
     function ok(file){ if(!settled){ settled=true; resolve(file); } }
@@ -6551,7 +6711,22 @@ function megaSyncUpload(folder,payload,oldFiles,brokenCount){
       if(seen[key]) return;
       seen[key]=true; targets.push(file);
     });
-    var deleted=0, deleteFailed=0, chain=Promise.resolve();
+    /* Confirm the fingerprint actually landed on the node; if
+       megajs dropped the attribute, set it explicitly (this
+       merges into the existing attributes, keeping "n"). */
+    var fingerprintPresent=!!(uploaded.attributes&&
+      uploaded.attributes.c===fingerprint);
+    var fingerprintRepaired=false;
+    var chain=Promise.resolve();
+    if(!fingerprintPresent&&
+        typeof uploaded.setAttributes==="function"){
+      chain=chain.then(function(){
+        return uploaded.setAttributes({c:fingerprint});
+      }).then(function(){
+        fingerprintPresent=true; fingerprintRepaired=true;
+      },function(){ /* diagnostics report fingerprint=absent */ });
+    }
+    var deleted=0, deleteFailed=0, deleteErrors=[];
     targets.forEach(function(file){
       chain=chain.then(function(){
         return file.delete(true).then(function(){
@@ -6563,14 +6738,20 @@ function megaSyncUpload(folder,payload,oldFiles,brokenCount){
             var i=folder.children.indexOf(file);
             if(i>=0) folder.children.splice(i,1);
           }
-        },function(){ deleteFailed++; });
+        },function(err){
+          deleteFailed++;
+          deleteErrors.push((file.name||"?")+": "+
+            String((err&&err.message)||err||"不明").slice(0,80));
+        });
       });
     });
     return chain.then(function(){
       var info={nodeId:uploaded.nodeId,size:bytes.length,
-        method:"uint8array",deleted:deleted,
-        deleteFailed:deleteFailed,broken:brokenCount||0,
-        at:Date.now()};
+        method:"uint8array",fingerprint:fingerprintPresent,
+        fingerprintRepaired:fingerprintRepaired,
+        duplicates:targets.length,deleted:deleted,
+        deleteFailed:deleteFailed,deleteErrors:deleteErrors,
+        broken:brokenCount||0,at:Date.now()};
       megaSyncLastUpload=info;
       return info;
     });
@@ -6609,6 +6790,12 @@ function megaSyncPerform(opts){
       (info&&info.broken?
         "読み取れなかった古い同期ファイル"+info.broken+
         "件を新しいファイルに置き換えたよ。":"")+
+      (info&&info.deleted>1?
+        "重複していた古い同期ファイル"+info.deleted+
+        "件を掃除したよ。":"")+
+      (info&&info.deleteFailed?
+        "古い同期ファイル"+info.deleteFailed+
+        "件は消せなかったよ。もう一度同期してみてね。":"")+
       "完了／未完了はMEGAクラウドにも保存されているよ");
   },function(err){
     megaSyncLastError=megaSyncErrorMessage(err);
