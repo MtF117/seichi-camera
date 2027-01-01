@@ -1156,6 +1156,29 @@
   #megaLinkClearBtn:active{transform:translateY(-50%) scale(.94)}
   #megaLinkPasteBtn{flex:0 0 auto;min-height:44px;padding:8px 14px;
     border-color:var(--accent);color:var(--accent);background:#12242c}
+
+  /* ===== list scroll stability, bigger status mark, title line =====
+     The list must never move on its own: no scroll anchoring anywhere
+     in it (iOS Safari otherwise re-anchors when a thumbnail image
+     lands or the selected border/mark changes), and every thumbnail
+     box is a fixed 16:9 so a lazy image load cannot change item
+     heights. JS additionally reuses the existing thumbnail nodes on
+     selection changes instead of rebuilding the list.
+     Status mark （完了/未完了/実写n): 9px -> ~13px, scaled with
+     the thumbnail width like the label; it stays top-left, clear of
+     the bottom label overlay.
+     Filename area: line 1 is the work title only, and the size gap
+     to line 2 narrows (14/11.5px -> 13/12px). */
+  #refStrip,.strip-thumb,.strip-thumb *{overflow-anchor:none}
+  .strip-thumb img{height:auto;aspect-ratio:16/9}
+  #camView .strip-thumb .smark,
+  #camView.is-landscape .strip-thumb .smark{
+    top:5px;left:5px;padding:2px 8px;line-height:1.25;
+    font-size:12.5px;font-size:clamp(11.5px,8.8cqw,13.5px)}
+  .cam-top .t .l{font-size:13px;line-height:1.3}
+  .cam-top .t .f{font-size:12px;line-height:1.3}
+  #camView.is-landscape .cam-top .t .l{font-size:13px}
+  #camView.is-landscape .cam-top .t .f{font-size:12px}
 </style>
 </head>
 <body>
@@ -1888,6 +1911,29 @@ function mimeForName(name){
 function pathParts(path){return String(path||"").replace(/\\/g,"/").split("/").filter(function(x){return x&&x!=="."})}
 function baseName(path){var p=pathParts(path);return p.length?p[p.length-1]:""}
 function parentPlace(path){var p=pathParts(path);return p.length>=2?p[p.length-2]:""}
+/* Work title for the filename area's first line: the 『...』 title in
+   any folder name on the import path (or the ZIP name), else the
+   top-level folder name when it differs from the parent (place)
+   folder. "" when neither exists; the display then falls back to
+   the parent folder name. The episode title in 「...」 is never it. */
+function bracketTitle(v){
+  var m=String(v||"").match(/『([^』]+)』/);
+  return m?m[1].trim():"";
+}
+function workTitleFromChain(chain,extra){
+  var names=(chain||[]).concat(extra||[]);
+  for(var i=0;i<names.length;i++){
+    var t=bracketTitle(names[i]);
+    if(t) return t;
+  }
+  if(chain&&chain.length>=2){
+    var root=String(chain[0]||"").trim();
+    var parent=String(chain[chain.length-1]||"").trim();
+    if(root&&root!==parent&&root.length>=4)
+      return root.replace(/^『/,"").replace(/』$/,"").trim();
+  }
+  return "";
+}
 function sanitizePlace(v){return String(v||"").trim().replace(/[\\/:*?"<>|]/g,"_")}
 /* PLACE-HELPERS-END */
 
@@ -2001,9 +2047,9 @@ function fmtClock(d){
   return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());
 }
 function yieldMain(){ return new Promise(function(r){ setTimeout(r,0); }); }
-function pushRef(blob,name,place,presetSeq){
+function pushRef(blob,name,place,presetSeq,title){
   var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
-    parsed:parseName(name),shots:[],done:false,edgeUrl:null,
+    title:title||bracketTitle(name),parsed:parseName(name),shots:[],done:false,edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
   refs.push(ref);
   return ref;
@@ -2171,7 +2217,7 @@ function addImportItems(items,route){
   }
   /* Registration is metadata + object URL only: no byte reads, no decode,
      no canvas. Thumbnails happen later in the idle queue. */
-  function addImage(blob,name,place){
+  function addImage(blob,name,place,title){
     if(!alive()) return;
     if(!blob||blob.size===0){ skip("zero"); zeroError(name); return; }
     if(pendingFolderReset){
@@ -2179,7 +2225,7 @@ function addImportItems(items,route){
       resetSession();
       currentFolderKey=folderKey;
     }
-    pushRef(blob,name,place); added++;
+    pushRef(blob,name,place,null,title); added++;
   }
   function processItem(item){
     if(!alive()) return Promise.resolve();
@@ -2200,7 +2246,8 @@ function addImportItems(items,route){
           var chain=Promise.resolve(), n=0;
           res.images.forEach(function(im){
             chain=chain.then(function(){
-              addImage(im.blob,im.name,parentPlace(im.path)||zipPlace);
+              addImage(im.blob,im.name,parentPlace(im.path)||zipPlace,
+                workTitleFromChain(pathParts(im.path).slice(0,-1),[zipPlace]));
               n++;
               if(n%20===0) return yieldMain();
             });
@@ -2215,7 +2262,8 @@ function addImportItems(items,route){
         });
       }
       if(isImageName(name)||(file.type&&file.type.indexOf("image/")===0)){
-        addImage(file,name,parentPlace(path));
+        addImage(file,name,parentPlace(path),
+          workTitleFromChain(pathParts(path).slice(0,-1)));
       }else{
         skip("nonimage");
       }
@@ -2420,9 +2468,11 @@ function parseMegaLink(raw){
 /* Walk a loaded MEGA node tree. Images directly in a folder take that
    folder's name as their place; subfolders (any depth) use their
    immediate parent folder name. Non-images are counted as skipped. */
-function collectMegaImages(root){
+function collectMegaImages(root,ancestorNames){
   var images=[], skipped=0;
-  function walk(node,place){
+  /* chain = folder names from the shared root down to the image's
+     parent folder; it yields the work title for the filename line */
+  function walk(node,place,chain){
     /* natural filename order within the folder (direct images first,
        then subfolders in name order), never MEGA metadata order */
     var children=(node.children||[]).slice().sort(function(a,b){
@@ -2431,18 +2481,37 @@ function collectMegaImages(root){
     children.forEach(function(child){
       if(child.directory) return;
       if(isImageName(child.name||""))
-        images.push({node:child,name:child.name,place:place||""});
+        images.push({node:child,name:child.name,place:place||"",
+          title:workTitleFromChain(chain)});
       else skipped++;
     });
     children.forEach(function(child){
-      if(child.directory) walk(child,child.name||place);
+      if(child.directory)
+        walk(child,child.name||place,chain.concat([child.name||place]));
     });
   }
-  if(root.directory) walk(root,root.name||"MEGA");
+  if(root.directory)
+    walk(root,root.name||"MEGA",(ancestorNames||[]).concat([root.name||"MEGA"]));
   else if(isImageName(root.name||""))
-    images.push({node:root,name:root.name,place:""});
+    images.push({node:root,name:root.name,place:"",
+      title:workTitleFromChain(ancestorNames||[])});
   else skipped++;
   return {images:images,skipped:skipped};
+}
+/* folder names from the tree root down to (excluding) the selected
+   folder, so a place folder picked under a work-title root still
+   knows its title */
+function megaAncestorNames(sel){
+  if(!megaTreeState||!megaTreeState.model||!sel) return [];
+  var path=[];
+  function find(model,trail){
+    if(model===sel){ path=trail; return true; }
+    for(var i=0;i<model.children.length;i++)
+      if(find(model.children[i],trail.concat([model.name]))) return true;
+    return false;
+  }
+  find(megaTreeState.model,[]);
+  return path;
 }
 /* Folder-tree model for the picker step: one node per folder (a file
    link becomes a single file node), with direct image count, total
@@ -2930,7 +2999,7 @@ function importSelectedMegaFolder(){
     megaStatus("読み込むフォルダを選んでね",true);
     return;
   }
-  var found=collectMegaImages(sel.node);
+  var found=collectMegaImages(sel.node,megaAncestorNames(sel));
   if(!found.images.length){
     megaStatus("このフォルダには画像が入っていなかったよ",true);
     return;
@@ -2991,7 +3060,7 @@ function pumpMegaQueue(){
    enqueue time and sortRefs() runs per landed image. Cancel stops
    queued files and drops in-flight results; a quota/rate-limit error
    stops starting new files and counts the rest as failed. */
-var MEGA_PARALLEL=4;
+var MEGA_PARALLEL=10;
 function megaJobProgressUI(job){
   updateMegaProgressUI();
   if($("megaSheet").classList.contains("open")) updateMegaTreeActions();
@@ -3019,7 +3088,7 @@ function runMegaJob(job){
         if(job.cancelled) return; /* in-flight image is dropped on cancel */
         var blob=new Blob([data],{type:mimeForName(im.name)});
         if(!blob.size) throw new Error("0バイトだったよ");
-        var ref=pushRef(blob,im.name,im.place,im.seq);
+        var ref=pushRef(blob,im.name,im.place,im.seq,im.title);
         job.added++;
         job.landed[idx]=ref;
         /* progressive registration: place, sort order and the list all
@@ -3209,6 +3278,110 @@ function deleteRef(r){
   renderList(); updateCamTexts(); renderCamShots(); updateLastShot();
   toast("カットを外したよ");
 }
+/* ---------- list rendering (node-reusing, scroll-stable) ----------
+   The strip DOM is reconciled, never rebuilt: thumbnail nodes are
+   kept per cut id and only created / removed / moved when the shown
+   set or order actually changes. A selection change (tap, swipe,
+   次へ, done toggle) touches only the old/new nodes' classes, mark
+   and × button, so the scroll position cannot jump. As a second
+   line of defence the scroll offset is captured before any
+   structural change and restored synchronously, on the next frame
+   and at 0/50ms (countering iOS scroll anchoring / clamping) —
+   unless the user is actively touch/wheel-scrolling the list. */
+var stripNodes={}, stripEmptyNode=null;
+var stripUserScrollAt=0, stripTouchStart=null;
+function attachStripScrollGuard(strip){
+  if(strip.__scrollGuard) return;
+  strip.__scrollGuard=true;
+  strip.addEventListener("pointerdown",function(e){
+    stripTouchStart={x:e.clientX,y:e.clientY};
+  },{passive:true});
+  strip.addEventListener("pointermove",function(e){
+    if(stripTouchStart&&
+       Math.hypot(e.clientX-stripTouchStart.x,e.clientY-stripTouchStart.y)>6)
+      stripUserScrollAt=Date.now();
+  },{passive:true});
+  ["pointerup","pointercancel"].forEach(function(t){
+    strip.addEventListener(t,function(){ stripTouchStart=null; },{passive:true});
+  });
+  strip.addEventListener("wheel",function(){ stripUserScrollAt=Date.now(); },
+    {passive:true});
+}
+function restoreStripScroll(strip,keepL,keepT,capturedAt){
+  function apply(){
+    if(stripUserScrollAt>capturedAt) return; /* user's finger wins */
+    if(strip.scrollLeft!==keepL) strip.scrollLeft=keepL;
+    if(strip.scrollTop!==keepT) strip.scrollTop=keepT;
+  }
+  apply();
+  if(window.requestAnimationFrame) requestAnimationFrame(apply);
+  setTimeout(apply,0);
+  setTimeout(apply,50);
+}
+function makeStripNode(r){
+  var el=document.createElement("div");
+  el.className="strip-thumb";
+  el.setAttribute("role","button"); el.tabIndex=-1;
+  el.dataset.refId=r.id;
+  var img=document.createElement("img");
+  img.alt=""; img.loading="lazy"; img.decoding="async";
+  img.dataset.thumbId=r.id;
+  if(r.thumbUrl) img.src=r.thumbUrl;
+  var mark=document.createElement("span");
+  mark.className="smark";
+  el.appendChild(img);
+  el.appendChild(mark);
+  if(r.parsed){
+    /* label overlay only when the filename pattern matched */
+    var lab=document.createElement("span");
+    lab.className="slabel"; lab.textContent=r.parsed.label;
+    el.appendChild(lab);
+  }
+  var del=document.createElement("button");
+  del.type="button"; del.className="sdel";
+  del.setAttribute("aria-label","このカットを外す");
+  del.textContent="×"; del.style.display="none";
+  el.appendChild(del);
+  /* pointerdown preventDefault stops tap-focus (and its scroll);
+     click still fires for selection. The node is reused across
+     renders, so handlers resolve the cut by id at tap time. */
+  el.addEventListener("pointerdown",function(e){ e.preventDefault(); });
+  el.addEventListener("click",function(e){
+    if(e.target.classList.contains("sdel")) return;
+    var strip=$("refStrip");
+    if(document.activeElement&&strip.contains(document.activeElement))
+      document.activeElement.blur();
+    var ref=refById(r.id);
+    if(ref) openCamera(ref.id);
+  });
+  el.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&refById(r.id)) openCamera(r.id);
+  });
+  del.addEventListener("click",function(){
+    var ref=refById(r.id);
+    if(ref) deleteRef(ref);
+  });
+  return el;
+}
+function updateStripNode(el,r,showPlace){
+  var selected=r.id===currentId;
+  el.classList.toggle("selected",selected);
+  var title=r.name+(showPlace?"（"+effectivePlace(r)+"）":"");
+  if(el.title!==title) el.title=title;
+  var mark=el.querySelector(".smark");
+  var markText=r.shots.length?"実写"+r.shots.length
+    :(r.done?"完了":"未完了");
+  if(mark.textContent!==markText) mark.textContent=markText;
+  mark.classList.toggle("done",!!(r.shots.length||r.done));
+  mark.style.display=markText?"":"none";
+  var del=el.querySelector(".sdel");
+  var delDisplay=selected?"":"none";
+  if(del.style.display!==delDisplay) del.style.display=delDisplay;
+  if(r.thumbUrl){
+    var img=el.querySelector("img");
+    if(img&&img.getAttribute("src")!==r.thumbUrl) img.src=r.thumbUrl;
+  }
+}
 function renderList(){
   updateEmptyState();
   var p=progress();
@@ -3220,49 +3393,52 @@ function renderList(){
   $("placeCompact").textContent="場所："+(places.length>1?places.length+"か所":(places[0]||placeName()));
   $("placeCompact").title="場所名（設定で変更）"+(places.length?"："+places.join(" / "):"");
   var strip=$("refStrip");
-  var keepL=strip.scrollLeft, keepT=strip.scrollTop;
-  strip.innerHTML="";
+  attachStripScrollGuard(strip);
+  var keepL=strip.scrollLeft, keepT=strip.scrollTop, capturedAt=Date.now();
   var shown=refs.filter(function(r){return settings.filter!=="unshot"||!isDone(r)});
-  if(!refs.length){
-    strip.innerHTML='<div class="strip-empty">カット未読み込み<br>左上の「ファイル」「MEGAリンク」から選んでね</div>';
-  }else if(!shown.length){
-    strip.innerHTML='<div class="strip-empty">未撮影のカットはないよ。全部撮れたね。</div>';
-  }
   var showPlace=places.length>1;
-  shown.forEach(function(r){
-    var el=document.createElement("div");
-    el.className="strip-thumb"+(r.id===currentId?" selected":"");
-    el.setAttribute("role","button"); el.tabIndex=-1;
-    el.title=r.name+(showPlace?"（"+effectivePlace(r)+"）":"");
-    var mark=r.shots.length?'<span class="smark done">実写'+r.shots.length+'</span>'
-      :(r.done?'<span class="smark done">完了</span>'
-      :(!r.parsed?'<span class="smark">未完了</span>':""));
-    /* the label overlay shows only when the filename pattern matched;
-       no match = no overlay at all (the 未完了 mark above stays) */
-    el.innerHTML='<img alt="" loading="lazy" decoding="async" data-thumb-id="'+r.id+'"'+
-      (r.thumbUrl?' src="'+r.thumbUrl+'"':"")+'>'+mark+
-      (r.parsed?'<span class="slabel">'+esc(r.parsed.label)+'</span>':"")+
-      (r.id===currentId?'<button type="button" class="sdel" aria-label="このカットを外す">×</button>':"");
-    /* pointerdown preventDefault stops tap-focus (and its scroll);
-       click still fires for selection */
-    el.addEventListener("pointerdown",function(e){ e.preventDefault(); });
-    el.addEventListener("click",function(e){
-      if(e.target.classList.contains("sdel")) return;
-      if(document.activeElement&&strip.contains(document.activeElement))
-        document.activeElement.blur();
-      openCamera(r.id);
-    });
-    el.addEventListener("keydown",function(e){ if(e.key==="Enter") openCamera(r.id); });
-    var del=el.querySelector(".sdel");
-    if(del) del.addEventListener("click",function(){deleteRef(r)});
-    strip.appendChild(el);
+  var desired={}, structural=false;
+  shown.forEach(function(r){ desired[r.id]=true; });
+  Object.keys(stripNodes).forEach(function(id){
+    if(!desired[id]){
+      if(stripNodes[id].parentNode===strip) strip.removeChild(stripNodes[id]);
+      delete stripNodes[id];
+      structural=true;
+    }
+  });
+  if(!shown.length){
+    if(!stripEmptyNode){
+      stripEmptyNode=document.createElement("div");
+      stripEmptyNode.className="strip-empty";
+    }
+    var emptyText=!refs.length
+      ?"カット未読み込み<br>左上の「ファイル」「MEGAリンク」から選んでね"
+      :"未撮影のカットはないよ。全部撮れたね。";
+    if(stripEmptyNode.innerHTML!==emptyText) stripEmptyNode.innerHTML=emptyText;
+    if(stripEmptyNode.parentNode!==strip){
+      strip.appendChild(stripEmptyNode);
+      structural=true;
+    }
+  }else if(stripEmptyNode&&stripEmptyNode.parentNode===strip){
+    strip.removeChild(stripEmptyNode);
+    structural=true;
+  }
+  shown.forEach(function(r,i){
+    var el=stripNodes[r.id];
+    if(!el){ el=makeStripNode(r); stripNodes[r.id]=el; structural=true; }
+    updateStripNode(el,r,showPlace);
+    /* move only when the position actually differs (order change);
+       a plain selection change leaves every node where it is */
+    if(strip.children[i]!==el){
+      strip.insertBefore(el,strip.children[i]||null);
+      structural=true;
+    }
     queueThumb(r);
   });
-  strip.scrollLeft=keepL; strip.scrollTop=keepT;
-  if(window.requestAnimationFrame) requestAnimationFrame(function(){
-    if(strip.scrollLeft!==keepL) strip.scrollLeft=keepL;
-    if(strip.scrollTop!==keepT) strip.scrollTop=keepT;
-  });
+  /* always guard the offset, even for a selection-only update:
+     layout work elsewhere (overlay load, top-bar text) must not
+     move the list either */
+  restoreStripScroll(strip,keepL,keepT,capturedAt);
   /* naming note with a live example */
   var ex=refs[0]?predictedName(refs[0],"frame")
     :(settings.naming==="same"
@@ -3585,18 +3761,38 @@ function effectiveRotate(){
    with the safe-area inset added on top), and when the frame is
    height-limited it gives up a further 18px of width — both go to
    the list column. */
+var landscapeColCache="";
 function updateLandscapeColumns(landscape){
   var cam=$("camView");
-  if(!landscape){ cam.style.removeProperty("--list-col-w"); return; }
-  try{
-    /* measure the rail at its formula width, not squeezed by a stale
-       list width from the previous orientation */
+  if(!landscape){
+    landscapeColCache="";
     cam.style.removeProperty("--list-col-w");
+    return;
+  }
+  try{
     var main=cam.querySelector(".cam-main");
     var top=cam.querySelector(".cam-top");
     var tool=$("toolBar"), rail=$("shutterArea"), strip=$("stripWrap");
     var stageW=cam.clientWidth, stageH=cam.clientHeight;
     if(!stageW||!stageH) return;
+    /* syncLayout runs on selection changes too (openCamera) and on
+       every visualViewport scroll: when nothing measurable changed,
+       do not touch --list-col-w at all. Removing/re-setting it used
+       to reflow the list column (thumbnail heights changed for a
+       frame), which clamped/anchored the list scroll position. */
+    var cacheKey=[stageW,stageH,top.offsetHeight,tool.offsetHeight,
+      rail.offsetWidth,
+      parseFloat(getComputedStyle(strip).paddingLeft)||0].join("|");
+    if(cacheKey===landscapeColCache&&
+       cam.style.getPropertyValue("--list-col-w")) return;
+    /* measure the rail at its formula width, not squeezed by a stale
+       list width from the previous orientation; keep the list's
+       scroll offset across the resulting reflow */
+    var refStrip=$("refStrip");
+    var keepL=refStrip?refStrip.scrollLeft:0;
+    var keepT=refStrip?refStrip.scrollTop:0;
+    var capturedAt=Date.now();
+    cam.style.removeProperty("--list-col-w");
     var mainStyle=getComputedStyle(main);
     var padL=parseFloat(mainStyle.paddingLeft)||0;
     var padR=parseFloat(mainStyle.paddingRight)||0;
@@ -3633,6 +3829,9 @@ function updateLandscapeColumns(landscape){
     var next=listW.toFixed(1)+"px";
     if(cam.style.getPropertyValue("--list-col-w")!==next)
       cam.style.setProperty("--list-col-w",next);
+    landscapeColCache=cacheKey;
+    if(refStrip&&typeof restoreStripScroll==="function")
+      restoreStripScroll(refStrip,keepL,keepT,capturedAt);
   }catch(e){}
 }
 function syncLayout(){
@@ -4612,11 +4811,13 @@ function updateCamTexts(){
     return;
   }
   $("doneBtn").disabled=false; $("deleteRefBtn").disabled=false;
-  /* line 1: filename (bold, ellipsised); line 2: parent folder (bold)
-     + cut time only (normal weight), folder alone when no time parsed */
-  $("camLabel").textContent=r.name;
-  $("camLabel").title=r.name;
+  /* line 1: work title only (『...』 / root folder from the import
+     path; parent folder when no title is known); line 2: parent
+     folder (bold) + cut time only (normal weight) */
   var parentFolder=r.place||(settings.placeManual?effectivePlace(r):"");
+  $("camLabel").textContent=r.title||bracketTitle(r.name)||parentFolder||
+    splitName(r.name).stem;
+  $("camLabel").title=r.name;
   var cutTime=r.parsed&&r.parsed.time?r.parsed.time:"";
   $("camFname").innerHTML=
     (parentFolder?"<b>"+esc(parentFolder)+"</b>":"")+
@@ -5248,25 +5449,44 @@ $("video").addEventListener("resize",function(){
    current selection and the current folder key survive closing /
    reloading: blobs live in one store keyed r<id>/s<id>, all metadata
    in a single small record, so a save only writes new blobs plus
-   the meta record (never re-writes the whole folder). Saves are
-   debounced off renderList (which every mutation already calls)
-   and never block the camera UI. A folder change (resetSession)
+   the meta record (never re-writes the whole folder). Every
+   mutation (image registration, done toggle, capture, selection)
+   saves immediately — no debounce — so a task-kill right after a
+   tap still keeps the state; bursts coalesce through the
+   in-flight flag, and pagehide / visibility-hidden flush again.
+   Saves never start before the launch restore has finished: the
+   initial empty render used to schedule a save that could land
+   while a large restore was still reading and wipe the stored
+   session. A folder change (resetSession)
    clears the persisted session too. Storage is per-origin /
    per-container: browser and home-screen PWA may hold separate
    data. Quota / IDB failures keep the in-memory session working
    and surface a note in settings instead of crashing. */
 var currentFolderKey=null;
-var persistTimer=null, persistDirtySince=0, persistSaving=false,
-    persistAgain=false, persistError=false, restoringSession=false;
+var persistSaving=false, persistAgain=false, persistError=false,
+    persistReady=false, persistPending=false, persistClearPending=false,
+    persistDirty=false, persistRequested=false;
 var savedBlobKeys={}, savedKeysKnown=false, idbPromise=null;
 var PERSIST_NOTE_BASE="読み込んだカットと撮った実写はこの端末の中に保存されて、"+
   "閉じても次に開いたときそのまま戻るよ。別のフォルダを読み込むと一覧はリセットされるよ。"+
   "ブラウザとホーム画面では保存場所が分かれることがあるよ。";
+var lastPersistSavedAt=0;
 function updatePersistNote(status){
   var el=$("persistNote"); if(!el) return;
-  el.textContent=PERSIST_NOTE_BASE+(persistError
-    ?" 今は保存できていないよ（端末の空き容量を確認してね）。開いている間のデータはそのまま使えるよ。"
-    :(status?" "+status:""));
+  if(persistError){
+    el.textContent=PERSIST_NOTE_BASE+
+      " 今は保存できていないよ（端末の空き容量を確認してね）。開いている間のデータはそのまま使えるよ。";
+    return;
+  }
+  if(!status){
+    var pr=progress();
+    status=persistSavedText(
+      lastPersistSavedAt?{savedAt:lastPersistSavedAt}:null,
+      refs.length,pr.shots,pr.done);
+    if(!lastPersistSavedAt)
+      status=status.replace("。","（まだ保存なし）。");
+  }
+  el.textContent=PERSIST_NOTE_BASE+" "+status;
 }
 function idbOpen(){
   if(idbPromise) return idbPromise;
@@ -5295,35 +5515,68 @@ function shotMeta(s){
     at:s.at?s.at.getTime():null,zoom:s.zoom,lens:s.lens,
     rep:!!s.rep,gps:s.gps||null};
 }
+function storableBlob(b){
+  /* store a plain Blob copy, never a picker File object: some iOS
+     Safari versions hand back unreadable Files from IndexedDB */
+  if(b&&window.File&&b instanceof File){
+    try{ return b.slice(0,b.size,b.type||""); }catch(e){ return b; }
+  }
+  return b;
+}
+function persistSavedText(meta,refCount,shotCount,doneCount){
+  var when="";
+  if(meta&&meta.savedAt){
+    var d=new Date(meta.savedAt);
+    function p2(x){return (x<10?"0":"")+x}
+    when="（"+p2(d.getHours())+":"+p2(d.getMinutes())+":"+
+      p2(d.getSeconds())+"保存）";
+  }
+  return "保存済み：カット"+refCount+"件（完了"+doneCount+"件）・実写"+
+    shotCount+"枚"+when+"。";
+}
 function sessionSnapshot(){
   var blobs={};
-  var meta={v:1,currentId:currentId,uid:uid,nextImportSeq:nextImportSeq,
+  var meta={v:1,savedAt:Date.now(),currentId:currentId,uid:uid,
+    nextImportSeq:nextImportSeq,
     folderKey:currentFolderKey,lastShot:lastShot,
     refs:refs.map(function(r){
-      blobs["r"+r.id]=r.file;
+      blobs["r"+r.id]=storableBlob(r.file);
       return {id:r.id,seq:r.seq,name:r.name,place:r.place||"",
-        done:!!r.done,shots:r.shots.map(function(s){
-          blobs["s"+s.id]=s.blob; return shotMeta(s);
+        title:r.title||"",done:!!r.done,shots:r.shots.map(function(s){
+          blobs["s"+s.id]=storableBlob(s.blob); return shotMeta(s);
         })};
     }),
     unassigned:unassignedShots.map(function(s){
-      blobs["s"+s.id]=s.blob; return shotMeta(s);
+      blobs["s"+s.id]=storableBlob(s.blob); return shotMeta(s);
     })};
   return {meta:meta,blobs:blobs};
 }
 function schedulePersist(){
-  if(restoringSession) return;
-  if(!persistDirtySince) persistDirtySince=Date.now();
-  if(persistTimer) clearTimeout(persistTimer);
-  /* debounce bursts (per-image import renders), but never let a
-     long download postpone the save beyond ~4s */
-  var delay=(Date.now()-persistDirtySince>4000)?0:700;
-  persistTimer=setTimeout(function(){ persistTimer=null; persistNow(); },delay);
+  if(!persistReady){
+    /* launch restore still running: remember that real data (not
+       the initial empty render) needs saving once it finishes */
+    if(refs.length||unassignedShots.length) persistPending=true;
+    return;
+  }
+  persistDirty=true;
+  persistNow(); /* immediate: task-kill must not lose the last tap */
 }
 function persistNow(){
+  if(!persistReady){ persistPending=true; return; }
   if(persistSaving){ persistAgain=true; return; }
-  persistSaving=true; persistDirtySince=0;
+  if(!persistRequested){
+    persistRequested=true;
+    if(navigator.storage&&navigator.storage.persist){
+      try{ navigator.storage.persist().catch(function(){}); }catch(e){}
+    }
+  }
+  persistSaving=true; persistDirty=false;
   var snap=sessionSnapshot();
+  var snapShots=snap.meta.unassigned.length, snapDone=0;
+  snap.meta.refs.forEach(function(m){
+    snapShots+=m.shots.length;
+    if(m.done||m.shots.length) snapDone++;
+  });
   var desired={};
   Object.keys(snap.blobs).forEach(function(k){ desired[k]=true; });
   function write(db,existingKeys){
@@ -5353,17 +5606,26 @@ function persistNow(){
     });
   }).then(function(){
     savedBlobKeys=desired; savedKeysKnown=true;
+    lastPersistSavedAt=snap.meta.savedAt;
     if(persistError){ persistError=false; }
-    updatePersistNote("保存済み：カット"+refs.length+"件・実写"+
-      progress().shots+"枚。");
+    updatePersistNote(persistSavedText(snap.meta,snap.meta.refs.length,
+      snapShots,snapDone));
   }).catch(function(){
-    persistError=true;
+    persistError=true; persistDirty=true;
     updatePersistNote();
   }).then(function(){
     persistSaving=false;
     if(persistAgain){ persistAgain=false; schedulePersist(); }
   });
 }
+/* last-chance flush when the app is backgrounded / task-killed */
+function flushPersist(){
+  if(persistDirty||persistAgain) persistNow();
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden") flushPersist();
+});
+window.addEventListener("pagehide",flushPersist);
 /* Clear the whole session (list, shots, selection, persisted copy).
    Used on folder change and by the settings 保存データを消す button. */
 function resetSession(){
@@ -5384,6 +5646,7 @@ function resetSession(){
   if(strip){ strip.scrollTop=0; strip.scrollLeft=0; }
   renderList(); updateCamTexts(); renderCamShots();
   updateLastShot(); applyOverlay();
+  if(!persistReady) persistClearPending=true;
   schedulePersist();
 }
 var clearSavedArmed=false, clearSavedTimer=null;
@@ -5404,12 +5667,14 @@ $("clearSavedBtn").addEventListener("click",function(){
   toast("保存データを消したよ");
 });
 function restoreSession(){
-  if(!window.indexedDB){ persistError=true; updatePersistNote(); return; }
+  if(!window.indexedDB){
+    persistError=true; persistReady=true; updatePersistNote(); return;
+  }
   if(navigator.storage&&navigator.storage.persist){
     try{ navigator.storage.persist().catch(function(){}); }catch(e){}
   }
-  restoringSession=true;
   var badge=$("megaBgBadge");
+  var restoreApplied=false;
   idbOpen().then(function(db){
     var tx=db.transaction(["meta"],"readonly");
     return idbReq(tx.objectStore("meta").get("session")).then(function(meta){
@@ -5447,6 +5712,7 @@ function restoreSession(){
       if((m.seq||0)>maxSeq) maxSeq=m.seq;
       restoredRefs.push({id:m.id,seq:m.seq||0,file:blob,
         url:URL.createObjectURL(blob),name:m.name,place:m.place||"",
+        title:m.title||bracketTitle(m.name),
         parsed:parseName(m.name),
         shots:m.shots.map(reviveShot).filter(Boolean),
         done:!!m.done,edgeUrl:null,
@@ -5471,21 +5737,32 @@ function restoreSession(){
       });
       if(latest) lastShot={refId:latest.refId,shotId:latest.shotId};
     }
+    /* every blob key in the DB counts as saved; stale keys (from a
+       replaced session) are deleted by the next save's diff */
     savedBlobKeys={};
-    Object.keys(sessionSnapshot().blobs).forEach(function(k){
-      savedBlobKeys[k]=true;
-    });
+    data.keys.forEach(function(k){ savedBlobKeys[k]=true; });
     savedKeysKnown=true;
+    restoreApplied=true;
+    lastPersistSavedAt=meta.savedAt||0;
     sortRefs();
     renderList(); updateCamTexts(); renderCamShots();
     updateLastShot(); applyOverlay();
-    updatePersistNote("保存済み：カット"+refs.length+"件・実写"+
-      progress().shots+"枚。");
+    var pr=progress();
+    updatePersistNote(persistSavedText(meta,refs.length,pr.shots,pr.done));
   }).catch(function(){
     persistError=true; updatePersistNote();
   }).then(function(){
-    restoringSession=false;
+    persistReady=true;
     updateMegaBadge();
+    if(!restoreApplied&&!persistError) updatePersistNote();
+    /* data the user loaded while the restore was still reading (the
+       restore then bailed out) still needs its first save; a plain
+       restore does not re-save itself */
+    if(restoreApplied) persistPending=false;
+    if(persistClearPending||persistPending){
+      persistClearPending=false; persistPending=false;
+      persistDirty=true; persistNow();
+    }
   });
 }
 
