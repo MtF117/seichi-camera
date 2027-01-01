@@ -6324,12 +6324,26 @@ function megaSyncIsSessionExpired(err){
   var msg=String((err&&err.message)||err||"");
   return /ESID|\(-15\)|session.*(invalid|expired)/i.test(msg);
 }
+/* A sync file that fails MAC verification / decryption / parsing is
+   permanently broken (the pre-fix upload truncated non-ASCII JSON,
+   see megaSyncUpload): it can never be read back, so sync replaces
+   it instead of aborting forever. Network / quota errors are NOT
+   in this class — those abort the sync so a readable remote file
+   is never overwritten from a partial download. */
+function megaSyncIsBrokenSyncFileError(err){
+  var msg=String((err&&err.message)||err||"");
+  return /MAC verification|decrypt|同期ファイルの中身|同期ファイルの形/i
+    .test(msg);
+}
 /* MEGA-SYNC-CORE-END */
 
 var megaSyncStorage=null, megaSyncEmail="", megaSyncBusy=false,
     megaSyncAgain=false, megaSyncTimer=null, megaSyncLastAt=0,
     megaSyncLastError="", megaSyncPending=false,
     megaSyncLoggingIn=false;
+/* Last upload diagnostics (node id / byte size / method / cleanup
+   counts only — never keys or credentials), shown in 診断. */
+var megaSyncLastUpload=null;
 var doneStateClearedAt=0;
 function megaSyncSetStatus(text){
   var el=$("megaSyncStatus"); if(el) el.textContent=text;
@@ -6340,12 +6354,21 @@ function megaSyncClock(ts){
   return p2(d.getHours())+":"+p2(d.getMinutes());
 }
 function megaSyncDiagText(){
-  if(!megaSyncStorage) return "未ログイン";
-  if(megaSyncBusy) return "ログイン中 同期中";
-  if(megaSyncLastError) return "ログイン中 エラーあり";
-  if(megaSyncLastAt)
-    return "ログイン中 同期済み"+megaSyncClock(megaSyncLastAt);
-  return "ログイン中 未同期";
+  var base;
+  if(!megaSyncStorage) base="未ログイン";
+  else if(megaSyncBusy) base="ログイン中 同期中";
+  else if(megaSyncLastError) base="ログイン中 エラーあり";
+  else if(megaSyncLastAt)
+    base="ログイン中 同期済み"+megaSyncClock(megaSyncLastAt);
+  else base="ログイン中 未同期";
+  if(megaSyncLastUpload){
+    var u=megaSyncLastUpload;
+    base+=" file="+(u.nodeId||"-")+" "+u.size+"B method="+u.method+
+      " deleted="+u.deleted+
+      (u.deleteFailed?" deleteFailed="+u.deleteFailed:"")+
+      (u.broken?" brokenRepaired="+u.broken:"");
+  }
+  return base;
 }
 function megaSyncUpdateUI(){
   var loggedIn=!!megaSyncStorage;
@@ -6410,23 +6433,54 @@ function megaSyncApplyMerged(entries,clearedAt){
 }
 function megaSyncFindFolder(storage){
   var children=(storage.root&&storage.root.children)||[];
-  var folder=null, clash=false;
+  var folders=[], clash=false, seen={};
   children.forEach(function(child){
     if(child.name!==MEGA_SYNC_FOLDER) return;
-    if(child.directory) folder=folder||child;
-    else clash=true;
+    if(!child.directory){ clash=true; return; }
+    /* megajs reload() can list the same node twice in children */
+    var key=child.nodeId||("obj"+folders.length);
+    if(seen[key]) return;
+    seen[key]=true; folders.push(child);
   });
-  if(folder) return Promise.resolve(folder);
+  if(folders.length){
+    /* Duplicate same-name folders (created by a race): prefer the
+       one already holding a sync file, else the newest. The others
+       are left alone — they may hold files we must not delete. */
+    folders.sort(function(a,b){
+      function hasSync(f){
+        return (f.children||[]).some(function(c){
+          return !c.directory&&c.name===MEGA_SYNC_FILE;
+        })?1:0;
+      }
+      return (hasSync(b)-hasSync(a))||
+        ((b.timestamp||0)-(a.timestamp||0));
+    });
+    return Promise.resolve(folders[0]);
+  }
   if(clash) return Promise.reject(new Error(
     "MEGAのルートに「"+MEGA_SYNC_FOLDER+"」というファイルがあって、"+
     "同期フォルダを作れなかったよ。そのファイルを移動してね"));
   return storage.root.mkdir(MEGA_SYNC_FOLDER);
 }
+/* Download every same-name sync file (newest first) and merge all
+   readable ones. A file that cannot be decrypted / verified /
+   parsed is reported in `broken` instead of aborting the sync:
+   the upload that follows replaces it and deletes it, which is
+   the repair path for files written by the old truncated upload.
+   Any other error (network, quota, session) still aborts, so a
+   readable remote is never overwritten from a partial download. */
 function megaSyncDownloadRemote(folder){
-  var files=(folder.children||[]).filter(function(child){
-    return !child.directory&&child.name===MEGA_SYNC_FILE;
+  var seen={}, files=[];
+  (folder.children||[]).forEach(function(child){
+    if(child.directory||child.name!==MEGA_SYNC_FILE) return;
+    var key=child.nodeId||("obj"+files.length);
+    if(seen[key]) return;
+    seen[key]=true; files.push(child);
   });
-  var entries=[], clearedAt=0;
+  files.sort(function(a,b){
+    return (b.timestamp||0)-(a.timestamp||0);
+  });
+  var entries=[], clearedAt=0, broken=[], readable=0;
   var chain=Promise.resolve();
   files.forEach(function(file){
     chain=chain.then(function(){
@@ -6436,28 +6490,90 @@ function megaSyncDownloadRemote(folder){
       var parsed=megaSyncParsePayload(text);
       entries=entries.concat(parsed.entries);
       clearedAt=Math.max(clearedAt,parsed.clearedAt);
+      readable++;
+    },function(err){
+      if(!megaSyncIsBrokenSyncFileError(err)) throw err;
+      broken.push({nodeId:file.nodeId||"",
+        size:(typeof file.size==="number")?file.size:null,
+        message:String((err&&err.message)||err).slice(0,120)});
     });
   });
   return chain.then(function(){
-    return {entries:entries,clearedAt:clearedAt,files:files};
+    return {entries:entries,clearedAt:clearedAt,files:files,
+      broken:broken,readable:readable};
   });
 }
 /* Upload the new file first, then permanently delete the previous
-   one(s): a failed upload never leaves the account without a sync
-   file, and leftovers are merged (not lost) on the next sync. */
-function megaSyncUpload(folder,payload,oldFiles){
+   one(s) (readable duplicates and broken leftovers alike): a
+   failed upload never leaves the account without a sync file,
+   and exactly one seichi-camera-sync.json remains afterwards.
+   The payload MUST go up as bytes, never as a string: megajs
+   _upload() overwrites opt.size with source.length, which for a
+   string is the UTF-16 character count, not the UTF-8 byte count.
+   The JSON holds Japanese place/file names, so a string upload
+   declared and sent too few bytes — the ciphertext was truncated
+   while the node key's MAC covered the full text, and official
+   clients (MEGAsync) reported a decryption error. A Uint8Array's
+   length is its byte count, so size, ciphertext and MAC agree. */
+function megaSyncUpload(folder,payload,oldFiles,brokenCount){
   var json=JSON.stringify(payload);
-  var size=new TextEncoder().encode(json).length;
-  var stream=folder.upload({name:MEGA_SYNC_FILE,size:size},json);
-  return stream.complete.then(function(uploaded){
-    var chain=Promise.resolve();
+  var bytes=new TextEncoder().encode(json);
+  var stream=folder.upload(
+    {name:MEGA_SYNC_FILE,size:bytes.length},bytes);
+  var uploadedPromise=new Promise(function(resolve,reject){
+    var settled=false;
+    function ok(file){ if(!settled){ settled=true; resolve(file); } }
+    function ng(err){ if(!settled){ settled=true; reject(err); } }
+    /* With an error listener attached megajs reports failures via
+       the stream instead of the complete promise, so take both. */
+    if(stream&&typeof stream.once==="function")
+      stream.once("error",ng);
+    if(stream&&stream.complete&&
+        typeof stream.complete.then==="function")
+      stream.complete.then(ok,ng);
+    else ng(new Error("同期ファイルのアップロードを開始できなかったよ"));
+  });
+  return megaSyncWithTimeout(uploadedPromise,120000,
+    "同期ファイルのアップロードが終わらなかったよ。"+
+    "通信環境を確認してもう一度同期してね")
+  .then(function(uploaded){
+    if(!uploaded||!uploaded.nodeId)
+      throw new Error("同期ファイルのアップロード結果が読み取れなかったよ");
+    if(typeof uploaded.size==="number"&&
+        uploaded.size!==bytes.length)
+      throw new Error("同期ファイルのサイズが合わなかったよ（"+
+        uploaded.size+"/"+bytes.length+"バイト）");
+    var targets=[], seen={};
     (oldFiles||[]).forEach(function(file){
-      if(uploaded&&file.nodeId&&file.nodeId===uploaded.nodeId) return;
+      if(!file||(file.nodeId&&file.nodeId===uploaded.nodeId))
+        return;
+      var key=file.nodeId||("obj"+targets.length);
+      if(seen[key]) return;
+      seen[key]=true; targets.push(file);
+    });
+    var deleted=0, deleteFailed=0, chain=Promise.resolve();
+    targets.forEach(function(file){
       chain=chain.then(function(){
-        return file.delete(true).catch(function(){});
+        return file.delete(true).then(function(){
+          deleted++;
+          /* Prune locally too: the next sync may run before
+             megajs' action packet removes the deleted node,
+             and it must not download the old file again. */
+          if(folder.children){
+            var i=folder.children.indexOf(file);
+            if(i>=0) folder.children.splice(i,1);
+          }
+        },function(){ deleteFailed++; });
       });
     });
-    return chain;
+    return chain.then(function(){
+      var info={nodeId:uploaded.nodeId,size:bytes.length,
+        method:"uint8array",deleted:deleted,
+        deleteFailed:deleteFailed,broken:brokenCount||0,
+        at:Date.now()};
+      megaSyncLastUpload=info;
+      return info;
+    });
   });
 }
 function megaSyncPerform(opts){
@@ -6482,13 +6598,17 @@ function megaSyncPerform(opts){
         merged.clearedAt);
       var payload=megaSyncBuildPayload(finalEntries,
         doneStateClearedAt,Date.now());
-      return megaSyncUpload(folder,payload,remote.files);
+      return megaSyncUpload(folder,payload,remote.files,
+        remote.broken?remote.broken.length:0);
     });
   });
-  return work.then(function(){
+  return work.then(function(info){
     megaSyncLastAt=Date.now(); megaSyncLastError="";
     megaSyncSetStatus("同期済み "+megaSyncClock(megaSyncLastAt)+
       "（完了"+doneStateCount()+"件）。"+
+      (info&&info.broken?
+        "読み取れなかった古い同期ファイル"+info.broken+
+        "件を新しいファイルに置き換えたよ。":"")+
       "完了／未完了はMEGAクラウドにも保存されているよ");
   },function(err){
     megaSyncLastError=megaSyncErrorMessage(err);
