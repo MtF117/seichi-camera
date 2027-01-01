@@ -1018,6 +1018,40 @@
   #camView.is-landscape:not(.rot-cw) #shutterArea{padding-bottom:8px}
   body:not(.mode-host) #camView.is-landscape:not(.rot-cw) #shutterArea{
     padding-bottom:8px}
+
+  /* ===== tool bar back under the preview only =====
+     The bar no longer spans the preview + shutter-rail columns:
+     it sits in the preview column alone (grid column 2), with no
+     left/right margin, so its left and right edges line up exactly
+     with the 16:9 frame's edges (JS sizes that column to the frame
+     width, and the frame fills it edge-to-edge). The tool group
+     （重ね/点滅/輪郭/格子/水平/ライト/完了 plus the 濃さ slider)
+     stays packed to the right end of the bar; the slider shrinks
+     first when the preview-width bar is narrower than the group.
+     The list still spans both rows to the bottom beside the bar,
+     the shutter rail stays in row 1, and the cell under the rail
+     (below the zoom readout) is left as empty stage background.
+     Portrait is unchanged. */
+  #camView.is-landscape #toolBar{grid-row:2;grid-column:2;
+    justify-content:flex-end;margin-left:0;margin-right:0}
+  #camView.is-landscape:not(.rot-cw) #toolBar{
+    margin-left:0;margin-right:0}
+  #camView.is-landscape #toolToggles{flex:0 1 auto;min-width:0}
+  /* the slider absorbs almost all of the narrowing (shrink weight 10
+     vs the buttons' 1), so the seven buttons keep their size and
+     never overlap the 濃さ label; its floor still leaves a usable
+     track beside the label */
+  #camView.is-landscape #opacityCtl{margin-left:0;flex:0 10 210px;
+    min-width:88px;gap:5px}
+  #camView.is-landscape #opacityCtl input{min-width:24px}
+  /* narrow stage (host rotated band): compact the buttons a step so
+     buttons + slider fit the preview-width bar without overlap */
+  @container (max-width:820px){
+    #camView.is-landscape #toolBar{gap:7px;padding:4px 8px 5px}
+    #camView.is-landscape #toolToggles button{min-width:36px;
+      padding:6px 4px;font-size:12px}
+    #camView.is-landscape #opacityCtl label{font-size:11.5px}
+  }
 </style>
 </head>
 <body>
