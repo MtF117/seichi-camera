@@ -917,15 +917,15 @@
   #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
 
-  /* ===== settings sheet: tabs, about 1/3 of the stage in landscape =====
+  /* ===== settings sheet: tabs, about 40% of the stage in landscape =====
      Settings used to be one long scroll. Four tabs （基本／読み込み／
      MEGA同期／その他） keep each panel short; the sheet body scrolls
      internally only when a panel still overflows. Landscape width is
-     ~1/3 of the stage (a % of #camView, like the MEGA sheet, so the
+     ~40% of the stage (a % of #camView, like the MEGA sheet, so the
      manually-rotated stage gets the same proportion), floored so the
      tab labels and inputs stay usable on a phone. Portrait keeps the
      full-width bottom sheet, taller so panels fit without jumping. */
-  #camView.is-landscape #settingsSheet{width:clamp(300px,34%,440px)}
+  #camView.is-landscape #settingsSheet{width:clamp(340px,40%,520px)}
   #camView:not(.is-landscape) #settingsSheet{height:min(92%,780px);max-height:92%}
   #settingsSheet .sheet-body{flex:1 1 auto;min-height:0}
   .settings-tabs{display:flex;gap:6px;padding:8px 14px 6px;flex:0 0 auto}
@@ -1202,6 +1202,19 @@
   .cam-top .t .f{font-size:12px;line-height:1.3}
   #camView.is-landscape .cam-top .t .l{font-size:13px}
   #camView.is-landscape .cam-top .t .f{font-size:12px}
+
+  /* ===== adaptive lens pills (device zoom profile) =====
+     Pill count varies by device profile (2-6). JS sets --pill-n on
+     #lensPills; in the landscape rail each pill shrinks with the count
+     so the column always fits its row without overlap (5 pills keep
+     roughly the old 13.5cqh size). DOM order stays ascending and the
+     rail is column-reverse, so bottom-to-top stays low-to-high. */
+  #camView.is-landscape .lens-pills button{
+    width:min(27px,calc(68cqh / var(--pill-n,5)));
+    height:min(27px,calc(68cqh / var(--pill-n,5)))}
+  /* 2.5x-style labels need a touch smaller type in the rail */
+  #camView.is-landscape .lens-pills button{font-size:12px}
+  #zoomProfileSelect{width:100%}
 </style>
 </head>
 <body>
@@ -1374,6 +1387,19 @@
       </div>
       <p class="note" style="margin:8px 0 0">カットの並びは上の「並び順」（話数・時刻順／読み込んだ順／ファイル名順）で切り替えられるよ。端末を横にしても画面が縦のままなら、上の<b>「横画面」ボタン</b>を押してね。表示を90度回して横画面にするよ（もう一度押すとOFF）。ホーム画面やSafariから開いたときは、最初はこの手動回転はOFFで、端末の向きに合わせて自動で縦・横が切り替わるよ。端末が横向きのときはボタンが「横画面中」になって、手動回転は使われないよ。</p>
       <div style="height:14px"></div>
+      <label class="cap" for="zoomProfileSelect">倍率ボタン（機種に合わせる）</label>
+      <select id="zoomProfileSelect">
+        <option value="auto">自動（ズーム範囲から判定）</option>
+        <option value="dual26">iPhone 12 / 13 / 14（mini・Plus含む）</option>
+        <option value="dual24">iPhone 15 / 16 / 17（Plus含む）</option>
+        <option value="p12pro">iPhone 12 Pro / 12 Pro Max</option>
+        <option value="p13pro">iPhone 13 Pro / 14 Pro / 15 Pro（Max含む）</option>
+        <option value="p15promax">iPhone 15 Pro Max / 16 Pro / 16 Pro Max</option>
+        <option value="single">iPhone 16e / Air</option>
+        <option value="p17pro">iPhone 17 Pro / 17 Pro Max</option>
+      </select>
+      <p class="note" id="zoomProfileNote" style="margin:8px 0 0">カメラ起動後に、端末のズーム範囲から倍率ボタンを自動で合わせるよ。機種そのものはWebから正確に読めないので、合わないときはここで機種を選んでね。</p>
+      <div style="height:14px"></div>
       </div>
       <div class="settings-tab-panel" data-settings-panel="import" hidden>
       <label class="cap">読み込み（その他の方法・案内）</label>
@@ -1412,7 +1438,8 @@
       <div class="settings-tab-panel" data-settings-panel="mega" hidden>
       <label class="cap">MEGAクラウド同期（完了／未完了）</label>
       <p class="note" id="megaSyncStatus" role="status">未ログイン</p>
-      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（MEGAの「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。共有リンクの読み込みはログインなしのまま使えるよ。</p>
+      <p class="note" id="megaFolderSaveStatus" role="status">フォルダ内保存：未ログイン（ログインすると、読み込んだ各フォルダの中にそれぞれ seichi-camera-status.json を保存するよ）</p>
+      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（読み込んだ各フォルダの中の seichi-camera-status.json（そのフォルダのカット分だけ）と、予備の「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。フォルダが見つからない・書き込めないときは、その分は予備の同期フォルダだけに保存するよ。共有リンクの読み込みはログインなしのまま使えるよ。</p>
       <div id="megaSyncLoggedOut">
         <label class="cap" for="megaSyncEmail">MEGAのメールアドレス</label>
         <input type="email" id="megaSyncEmail" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
@@ -1613,7 +1640,7 @@ var $=function(id){return document.getElementById(id)};
    really rotates there, so the layout must follow the device, and a
    saved host setting can never force pseudo-landscape on a GitHub /
    home-screen first launch. */
-var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く",megaSyncRemember:true,settingsTab:"basic"};
+var settings={v:2,opacity:45,naming:"same",place:"",placeManual:false,grid:false,edge:false,blink:false,auto:false,filter:"all",sortMode:"episode",level:false,rotate:1,rotateStandalone:null,rotateBrowser:null,panelOpen:false,nativeCrop:true,nativeWide:true,saveToRoll:true,shortcutName:"カメラを開く",megaSyncRemember:true,settingsTab:"basic",zoomProfile:"auto"};
 var settingsMigrated=false;
 try{
   var saved=JSON.parse(localStorage.getItem("seichi-cam-settings")||"{}");
@@ -1635,6 +1662,11 @@ if(["episode","import","name"].indexOf(settings.sortMode)<0)
 /* settings sheet tab: basic / import / mega / other */
 if(["basic","import","mega","other"].indexOf(settings.settingsTab)<0)
   settings.settingsTab="basic";
+/* lens preset profile: "auto" (from the reported zoom range) or a
+   manually picked iPhone model group (see ZOOM_PROFILES) */
+if(["auto","dual26","dual24","p12pro","p13pro","p15promax","single","p17pro"]
+    .indexOf(settings.zoomProfile)<0)
+  settings.zoomProfile="auto";
 function saveSettings(){ try{localStorage.setItem("seichi-cam-settings",JSON.stringify(settings))}catch(e){} }
 if(settingsMigrated) saveSettings();
 
@@ -2108,7 +2140,7 @@ function unzipImages(file){
       entries.push({name:name,flags:flags,method:method,compSize:compSize,localOffset:localOffset});
       pos+=46+nameLen+extraLen+commentLen;
     }
-    var images=[], skipped=0, entryErrors=[];
+    var images=[], skipped=0, entryErrors=[], statusTexts=[];
     var chain=Promise.resolve();
     entries.forEach(function(en){
       chain=chain.then(function(){
@@ -2116,7 +2148,9 @@ function unzipImages(file){
         var clean=en.name.replace(/\\/g,"/");
         if(/\/$/.test(clean)) return;                       /* folder entry */
         if(pathParts(clean).indexOf("__MACOSX")>=0||baseName(clean)===".DS_Store"||baseName(clean).indexOf("._")===0) return;
-        if(!isImageName(clean)){ skipped++; return; }
+        var isStatus=/^seichi-camera-(?:status|sync)(?: ?\(\d+\))?\.json$/i
+          .test(baseName(clean));
+        if(!isImageName(clean)&&!isStatus){ skipped++; return; }
         if(en.flags&1) throw new Error("パスワード付きZIPには対応していないよ");
         var lp=en.localOffset;
         if(lp+30>buf.byteLength||view.getUint32(lp,true)!==0x04034b50)
@@ -2126,6 +2160,18 @@ function unzipImages(file){
         var dataStart=lp+30+lNameLen+lExtraLen;
         var data=bytes.subarray(dataStart,dataStart+en.compSize);
         var type=mimeForName(clean);
+        if(isStatus){
+          /* done-status saved into the folder before it was zipped:
+             hand the text to the caller to merge, never count it */
+          var pushStatus=function(buf){
+            try{ statusTexts.push(
+              new TextDecoder("utf-8").decode(buf)); }catch(e){}
+          };
+          if(en.method===0){ pushStatus(data); return; }
+          if(en.method!==8)
+            throw new Error("未対応の圧縮形式のZIPだよ（方式"+en.method+"）");
+          return inflateRaw(data).then(pushStatus);
+        }
         if(en.method===0){
           images.push({blob:new Blob([data],{type:type}),name:baseName(clean),path:clean});
           return;
@@ -2141,7 +2187,7 @@ function unzipImages(file){
        });
       });
     });
-    return chain.then(function(){ return {images:images,skipped:skipped,errors:entryErrors}; });
+    return chain.then(function(){ return {images:images,skipped:skipped,errors:entryErrors,statusTexts:statusTexts}; });
   });
 }
 /* ZIP-IMPORT-END */
@@ -2166,6 +2212,7 @@ function pushRef(blob,name,place,presetSeq,title,identity){
   var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
     title:fileTitle(name,title),parsed:parseName(name),shots:[],
     done:doneStateHas(keys),doneKeys:keys,megaId:identity.megaId||"",
+    sourceFolderKey:identity.sourceFolderKey||"",
     edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
   refs.push(ref);
@@ -2343,6 +2390,9 @@ function addImportItems(items,route){
       pendingFolderReset=false;
       resetSession();
       currentFolderKey=folderKey;
+      /* a local folder/ZIP is not a writable MEGA folder: done
+         status keeps going to the dedicated sync folder only */
+      loadedFolders=[]; megaFolderSaveUpdateUI();
     }
     if(refs.some(function(r){return r.name===name&&(r.place||"")===(place||"")})){
       skip("duplicate"); return;
@@ -2377,6 +2427,11 @@ function addImportItems(items,route){
           });
           return chain.then(function(){
             if(alive()&&!res.images.length) errors.push(name+"：画像が入っていなかったよ");
+            /* a status file zipped with the folder restores
+               完了／未完了 (merged by timestamp) */
+            return Promise.all((res.statusTexts||[]).map(function(t){
+              return megaMergeStatusText(t);
+            }));
           });
         }).catch(function(err){
           if(!alive()) return;
@@ -2387,6 +2442,13 @@ function addImportItems(items,route){
       if(isImageName(name)||(file.type&&file.type.indexOf("image/")===0)){
         addImage(file,name,parentPlace(path),
           workTitleFromChain(pathParts(path).slice(0,-1)));
+      }else if(/^seichi-camera-(?:status|sync)(?: ?\(\d+\))?\.json$/i
+          .test(name)){
+        /* picked with the folder: merge its 完了／未完了, not a skip */
+        return file.arrayBuffer().then(function(buf){
+          return megaMergeStatusText(
+            new TextDecoder("utf-8").decode(buf));
+        });
       }else{
         skip("nonimage");
       }
@@ -2591,6 +2653,15 @@ function parseMegaLink(raw){
   return {url:urlText,megaUrl:u.origin+u.pathname+"#"+key,
     kind:pm[1],id:pm[2],subId:subId};
 }
+/* The done-status file saved into a loaded folder (and the
+   dedicated sync file, if that folder itself is imported) is
+   neither an image nor a skipped non-image: it is read for
+   完了／未完了 on import and never counted in the tree. Keep this
+   pattern in sync with megaSyncIsStatusFileName below. */
+function isMegaStatusFileName(name){
+  return /^seichi-camera-(?:status|sync)(?: ?\(\d+\))?\.json$/
+    .test(name||"");
+}
 /* Walk a loaded MEGA node tree. Images directly in a folder take that
    folder's name as their place; subfolders (any depth) use their
    immediate parent folder name. Non-images are counted as skipped. */
@@ -2608,8 +2679,13 @@ function collectMegaImages(root,ancestorNames){
       if(child.directory) return;
       if(isImageName(child.name||""))
         images.push({node:child,name:child.name,place:place||"",
-          title:workTitleFromChain(chain)});
-      else skipped++;
+          title:workTitleFromChain(chain),
+          /* immediate parent folder: its own status file holds
+             this cut's 完了／未完了 */
+          folderNodeId:node.nodeId||node.h||"",
+          folderName:node.name||place||"",
+          folderPath:chain.slice()});
+      else if(!isMegaStatusFileName(child.name||"")) skipped++;
     });
     children.forEach(function(child){
       if(child.directory)
@@ -2620,8 +2696,9 @@ function collectMegaImages(root,ancestorNames){
     walk(root,root.name||"MEGA",(ancestorNames||[]).concat([root.name||"MEGA"]));
   else if(isImageName(root.name||""))
     images.push({node:root,name:root.name,place:"",
-      title:workTitleFromChain(ancestorNames||[])});
-  else skipped++;
+      title:workTitleFromChain(ancestorNames||[]),
+      folderNodeId:"",folderName:"",folderPath:[]});
+  else if(!isMegaStatusFileName(root.name||"")) skipped++;
   return {images:images,skipped:skipped};
 }
 /* folder names from the tree root down to (excluding) the selected
@@ -2651,7 +2728,7 @@ function buildMegaFolderTree(root){
       isFile:!node.directory,children:[],direct:0,total:0,skipped:0};
     if(!node.directory){
       if(isImageName(node.name||"")){ model.direct=1; model.total=1; }
-      else model.skipped=1;
+      else if(!isMegaStatusFileName(node.name||"")) model.skipped=1;
       return model;
     }
     (node.children||[]).forEach(function(child){
@@ -2661,7 +2738,7 @@ function buildMegaFolderTree(root){
         model.total+=cm.total; model.skipped+=cm.skipped;
       }else if(isImageName(child.name||"")){
         model.direct++; model.total++;
-      }else model.skipped++;
+      }else if(!isMegaStatusFileName(child.name||"")) model.skipped++;
     });
     model.children.sort(function(a,b){
       return String(a.name).localeCompare(String(b.name),"ja",{numeric:true});
@@ -3141,6 +3218,33 @@ function enqueueMegaFolder(sel,found){
     seen[k]=true; deduped.push(im);
   });
   found.images=deduped;
+  /* One source descriptor per folder images were loaded from
+     (each place/subfolder individually): node id + name/path (to
+     locate the same folder in the logged-in account) and one or
+     two stable keys per cut (to pick that folder's entries out of
+     the global records for its own seichi-camera-status.json). */
+  var sources=[], sourceByKey={};
+  found.images.forEach(function(im){
+    if(!im.folderName){ im.sourceFolderKey=""; return; }
+    var descriptor={
+      nodeId:im.folderNodeId||"",
+      name:im.folderName,
+      path:(im.folderPath&&im.folderPath.length)
+        ?im.folderPath.slice():[im.folderName],
+      cutKeys:[]};
+    var key=megaSyncFolderDescriptorKey(descriptor);
+    if(!sourceByKey[key]){
+      sourceByKey[key]=descriptor; sources.push(descriptor);
+    }
+    im.sourceFolderKey=key;
+    doneKeysFor(im.name,im.place||"",
+      (im.node&&im.node.size)||0,
+      (im.node&&(im.node.nodeId||im.node.h))||"")
+    .forEach(function(k){
+      if(k.indexOf("mega:")===0||k.indexOf("np:")===0)
+        sourceByKey[key].cutKeys.push(k);
+    });
+  });
   var job={
     model:sel, folderName:megaModelName(sel),
     folderKey:"mega:"+megaModelName(sel)+"|"+found.images.length+"|"+
@@ -3152,7 +3256,8 @@ function enqueueMegaFolder(sel,found){
     /* only a job started with nothing selected may auto-select its
        first landed cut; a cut the user is shooting is never yanked */
     hadCurrent:!!currentRef(), autoSelected:false,
-    selectionSeq:megaSelectionSeq
+    selectionSeq:megaSelectionSeq,
+    sources:sources
   };
   if(!megaIsDownloading()){
     megaBatch={summaries:[],added:0,failed:0,done:0,total:0,cancelled:false};
@@ -3182,6 +3287,12 @@ function pumpMegaQueue(){
   if(!job.cancelled){
     resetSession();
     currentFolderKey=job.folderKey;
+    loadedFolders=job.sources||[];
+    megaFolderSaveUpdateUI();
+    /* status files already in these folders (saved on an earlier
+       visit / another device) merge in by timestamp; reading them
+       through the shared link needs no login */
+    if(loadedFolders.length) megaImportFolderStatus(job);
     job.hadCurrent=false;
     job.autoSelected=false;
   }
@@ -3238,7 +3349,8 @@ function runMegaJob(job){
           blob=blob.slice(0,blob.size,mimeForName(im.name));
         var ref=pushRef(blob,im.name,im.place,im.seq,im.title,{
           megaId:(im.node&&(im.node.nodeId||im.node.h))||"",
-          size:(im.node&&im.node.size)||blob.size});
+          size:(im.node&&im.node.size)||blob.size,
+          sourceFolderKey:im.sourceFolderKey||""});
         job.added++;
         job.landed[idx]=ref;
         /* progressive registration: place, sort order and the list all
@@ -3319,6 +3431,11 @@ function finishMegaJob(job){
   if(job.added){
     syncPlaceAfterImport(); sortRefs(); renderList(); updateCamTexts();
   }
+  /* write the current 完了／未完了 into each loaded folder right
+     away when logged in (also proves writability early); logged
+     out this only marks the sync pending for the next login */
+  if(job.added&&!job.cancelled)
+    megaSyncQueueUpload(null,job.sources);
   renderMegaTree();
   if(megaQueue.length){
     pumpMegaQueue();
@@ -3648,6 +3765,34 @@ $("sortSeg").addEventListener("click",function(e){
 $("filterToggleBtn").addEventListener("click",function(){
   settings.filter=settings.filter==="unshot"?"all":"unshot";
   saveSettings(); renderList();
+});
+/* lens preset profile picker (settings, basic tab) */
+function syncZoomProfileUI(){
+  var sel=$("zoomProfileSelect");
+  if(sel&&sel.value!==settings.zoomProfile) sel.value=settings.zoomProfile;
+  var note=$("zoomProfileNote");
+  if(!note||typeof zoomState==="undefined"||!zoomState.profile) return;
+  var prof=zoomState.profile, text;
+  if(zoomState.cap){
+    text="検出したズーム範囲："+zoomState.cap.min+"〜"+zoomState.cap.max+"×"+
+      (zoomState.cap.step?"（刻み "+zoomState.cap.step+"）":"")+
+      "／今のボタン："+zoomPresetsText(prof)+"（"+
+      (prof.auto?"自動判定：":"機種指定：")+prof.name+"）";
+    if(prof.clamped.length)
+      text+="。"+prof.clamped.map(function(p){return presetLabel(p)}).join("／")+
+        "×は範囲外なので表示していないよ";
+    text+="。機種そのものはWebから正確に読めないので、合わないときはここで機種を選んでね。";
+  }else if(zoomState.started){
+    text="この環境ではレンズズーム範囲が読めないので、デジタル切り抜きズーム（1〜8×）だよ。今のボタン："+zoomPresetsText(prof)+"。";
+  }else{
+    text="カメラ起動後に、端末のズーム範囲から倍率ボタンを自動で合わせるよ。機種そのものはWebから正確に読めないので、合わないときはここで機種を選んでね。";
+  }
+  if(note.textContent!==text) note.textContent=text;
+}
+$("zoomProfileSelect").value=settings.zoomProfile;
+$("zoomProfileSelect").addEventListener("change",function(e){
+  settings.zoomProfile=e.target.value; saveSettings();
+  refreshZoomProfile(); updateDiagnostics();
 });
 $("deleteRefBtn").addEventListener("click",function(){deleteRef(currentRef())});
 $("placeInput").value=settings.place||"";
@@ -4324,6 +4469,9 @@ function listLenses(activeId){
   navigator.mediaDevices.enumerateDevices().then(function(devices){
     var cams=devices.filter(function(d){return d.kind==="videoinput"});
     deviceLabels=cams.map(function(d,i){return d.label||("カメラ "+(i+1))});
+    /* labels can confirm the profile (ultra-wide + telephoto on a
+       17 Pro range makes the focal lengths exact, not 約) */
+    if(zoomState.started) refreshZoomProfile();
     updateDiagnostics();
     var sel=$("lensSelect"), keep=sel.value;
     sel.innerHTML='<option value="">背面カメラ（自動）</option>';
@@ -4348,29 +4496,127 @@ function lensLabel(){
   return "背面カメラ";
 }
 
-/* zoom (iPhone 17 Pro presets: .5=13mm 1=24mm 2=48mm 4=100mm 8=200mm) */
+/* zoom presets adapt to the device: the web cannot read the exact
+   iPhone model, so "auto" guesses a profile from the zoom range the
+   camera track reports (min/max/step) plus enumerateDevices labels,
+   and settings can pin a model group manually. Presets beyond the
+   reported range are hidden (clamped) with a note. */
 /* ZOOM-MATH-START */
-var ZOOM_PRESETS=[0.5,1,2,4,8];
-var ZOOM_MM={"0.5":13,"1":24,"2":48,"4":100,"8":200};
-function mmForZoom(z){
-  for(var i=0;i<ZOOM_PRESETS.length;i++){
-    var p=ZOOM_PRESETS[i];
-    if(Math.abs(z/p-1)<0.02) return ZOOM_MM[String(p)];
+/* presets: button zoom factors; mm: focal length at each preset;
+   optical: beyond this the zoom is mostly digital crop (estimate) */
+var ZOOM_PROFILES={
+  dual26:{name:"iPhone 12 / 13 / 14",presets:[0.5,1,2],
+    mm:{"0.5":13,"1":26,"2":52},optical:1},
+  dual24:{name:"iPhone 15 / 16 / 17",presets:[0.5,1,2],
+    mm:{"0.5":13,"1":24,"2":48},optical:2},
+  p12pro:{name:"iPhone 12 Pro",presets:[0.5,1,2,2.5],
+    mm:{"0.5":13,"1":26,"2":52,"2.5":65},optical:2.5},
+  p13pro:{name:"iPhone 13 Pro / 14 Pro / 15 Pro",presets:[0.5,1,2,3],
+    mm:{"0.5":13,"1":24,"2":48,"3":77},optical:3},
+  p15promax:{name:"iPhone 15 Pro Max / 16 Pro",presets:[0.5,1,2,5],
+    mm:{"0.5":13,"1":24,"2":48,"5":120},optical:5},
+  single:{name:"iPhone 16e / Air",presets:[1,2],
+    mm:{"1":26,"2":52},optical:1},
+  p17pro:{name:"iPhone 17 Pro",presets:[0.5,1,2,4,8],
+    mm:{"0.5":13,"1":24,"2":48,"4":100,"8":200},optical:8}
+};
+function zoomRound2(v){ return Math.round(v*100)/100; }
+/* Pick a profile. min/max/step come from track capabilities (null when
+   the browser reports no lens zoom); labels are enumerateDevices
+   labels; override is settings.zoomProfile ("auto" or a profile key).
+   Returns {key,name,presets,mm,optical,exact,clamped,auto} where
+   presets are already clipped to [min,max] and exact means the focal
+   lengths are trusted (manual pick, or a 17 Pro range with ultra-wide
+   + telephoto labels); otherwise the readout marks mm as 約. */
+function zoomProfileFor(min,max,step,labels,override){
+  labels=labels||[];
+  var joined=labels.join(" ");
+  var hasUltra=/ultra\s*wide|超広角/i.test(joined);
+  var hasTele=/telephoto|望遠/i.test(joined);
+  var key=null, exact=false, auto=(override==="auto"||!override);
+  if(!auto&&ZOOM_PROFILES[override]){ key=override; exact=true; }
+  else if(min===null||min===undefined||max===null||max===undefined){
+    /* no lens zoom reported: digital crop zoom, generic buttons */
+    return {key:"digital",name:"デジタルズーム",presets:[1,2,4,8],
+      mm:{},optical:1,exact:false,clamped:[],auto:true};
+  }else if(min>0.6&&max<2.3){
+    key="single"; /* no ultra-wide, no real telephoto: 16e / Air */
+  }else if(max>=7.5){
+    key="p17pro";
+    exact=hasUltra&&hasTele; /* the user's 17 Pro: keep 13/24/48/100/200 */
+  }else if(max>=4.5){
+    key="p15promax"; /* 5x telephoto */
+  }else if(max>=2.7){
+    key="p13pro"; /* 3x telephoto */
+  }else if(max>=2.3){
+    key="p12pro"; /* 2.5x telephoto */
+  }else if(min>0.6){
+    key="single";
+  }else{
+    key="dual24"; /* dual camera; 24mm baseline is the newer guess */
   }
-  return Math.round(24*z);
+  var base=ZOOM_PROFILES[key];
+  var presets=[], clamped=[];
+  base.presets.forEach(function(p){
+    if(min!==null&&min!==undefined&&(p<min-0.001||p>max+0.001)) clamped.push(p);
+    else presets.push(p);
+  });
+  /* auto only: surface the reported minimum itself when it is not
+     already a button (e.g. min 0.6, or a telephoto-only device) */
+  if(auto&&min!==null&&min!==undefined){
+    var nearMin=presets.some(function(p){return Math.abs(p/min-1)<0.08});
+    if(!nearMin&&(min<0.92||min>1.05)) presets.push(zoomRound2(min));
+  }
+  presets.sort(function(a,b){return a-b});
+  /* coarse step: align buttons to zooms the track can actually take */
+  if(step&&step>0.05&&min!==null&&min!==undefined){
+    var aligned=[];
+    presets.forEach(function(p){
+      var q=zoomRound2(min+Math.round((p-min)/step)*step);
+      if(q<min-0.001||q>max+0.001) return;
+      if(!aligned.some(function(r){return Math.abs(r/q-1)<0.03})) aligned.push(q);
+    });
+    if(aligned.length) presets=aligned;
+  }
+  if(!presets.length&&min!==null&&min!==undefined)
+    presets=[zoomRound2(min)]; /* never render zero buttons */
+  if(presets.length>6) presets=presets.slice(0,6);
+  return {key:key,name:base.name,presets:presets,mm:base.mm,
+    optical:base.optical,exact:exact,clamped:clamped,auto:auto};
 }
-function snapZoom(z,min,max){
-  for(var i=0;i<ZOOM_PRESETS.length;i++){
-    var p=ZOOM_PRESETS[i];
+/* focal length for any zoom: log-interpolate between the profile's
+   preset points (exact at the buttons), extrapolate proportionally
+   outside them; generic profiles use a 24mm-at-1x baseline */
+function mmForZoom(z,profile){
+  var pts=profile?Object.keys(profile.mm).map(Number)
+    .sort(function(a,b){return a-b}):[];
+  if(!pts.length) return Math.round(24*z);
+  var mm=profile.mm;
+  if(z<=pts[0]) return Math.round(mm[String(pts[0])]*z/pts[0]);
+  for(var i=1;i<pts.length;i++){
+    if(z<=pts[i]){
+      var p1=pts[i-1], p2=pts[i];
+      var t=Math.log(z/p1)/Math.log(p2/p1);
+      return Math.round(mm[String(p1)]*
+        Math.pow(mm[String(p2)]/mm[String(p1)],t));
+    }
+  }
+  var last=pts[pts.length-1];
+  return Math.round(mm[String(last)]*z/last);
+}
+function snapZoom(z,min,max,presets){
+  presets=presets||[];
+  for(var i=0;i<presets.length;i++){
+    var p=presets[i];
     if(p>=min-0.001&&p<=max+0.001&&Math.abs(z/p-1)<0.04) return p;
   }
   return z;
 }
-function pinchZoom(startZoom,startDist,dist,min,max){
+function pinchZoom(startZoom,startDist,dist,min,max,presets){
   if(!startDist) return startZoom;
   var z=startZoom*(dist/startDist);
   z=Math.max(min,Math.min(max,z));
-  return snapZoom(z,min,max);
+  return snapZoom(z,min,max,presets);
 }
 function zoomToSlider(z,min,max){
   if(max<=min) return 0;
@@ -4379,9 +4625,16 @@ function zoomToSlider(z,min,max){
 function sliderToZoom(v,min,max){
   return min*Math.pow(max/min,v/1000);
 }
-function presetLabel(p){ return p<1?".5":String(p); }
+function presetLabel(p){
+  if(p<1) return "."+String(Math.round(p*10));
+  return String(zoomRound2(p));
+}
 /* ZOOM-MATH-END */
-var zoomState={value:1,min:0.5,max:8,cap:null,digital:false,anim:null,lastHwApply:0};
+/* before the camera starts, keep the familiar 17 Pro buttons; the
+   first setupZoom() replaces them from the real reported range */
+var zoomState={value:1,min:0.5,max:8,cap:null,digital:false,anim:null,
+  lastHwApply:0,started:false,noteText:"",
+  profile:zoomProfileFor(0.5,8,null,[],"p17pro")};
 function zoomCap(){
   if(!track||!track.getCapabilities) return null;
   try{
@@ -4389,22 +4642,53 @@ function zoomCap(){
     return (c&&c.zoom&&c.zoom.max>c.zoom.min)?c.zoom:null;
   }catch(e){ return null; }
 }
+function zoomPresetsText(profile){
+  return profile.presets.map(function(p){return presetLabel(p)}).join("／")+"×";
+}
+function updateZoomNote(){
+  var prof=zoomState.profile, z=zoomState.value, text;
+  if(zoomState.digital){
+    text="この環境ではレンズズームが使えないので、デジタル切り抜きズーム（1〜8×）で代用するよ。ボタンは "+zoomPresetsText(prof)+"、焦点距離は目安だよ。プレビューと保存は同じ画角だよ。";
+  }else{
+    text="レンズ倍率 "+zoomState.min+"〜"+zoomState.max+"×（"+
+      (prof.auto?"自動判定：":"機種指定：")+prof.name+"）。ボタンは "+
+      zoomPresetsText(prof)+" で、ピンチでも切り替わるよ。";
+    if(prof.clamped.length)
+      text+=" "+prof.clamped.map(function(p){return presetLabel(p)}).join("／")+
+        "×はこの端末のズーム範囲外なので表示していないよ。";
+    if(!prof.exact)
+      text+=" 焦点距離は目安だよ（設定で機種を選ぶと正確になるよ）。";
+    if(z>prof.optical+0.001)
+      text+=" 今の"+z.toFixed(1)+"×は光学の目安（"+presetLabel(prof.optical)+
+        "×）を超えているので、デジタルズーム寄りだよ。";
+  }
+  if(text!==zoomState.noteText){
+    zoomState.noteText=text;
+    $("zoomNote").textContent=text;
+    syncZoomProfileUI();
+  }
+}
 function renderLensPills(){
+  var prof=zoomState.profile;
   var wrap=$("lensPills"); wrap.innerHTML="";
-  ZOOM_PRESETS.forEach(function(p){
-    if(p<zoomState.min-0.001||p>zoomState.max+0.001) return;
+  wrap.style.setProperty("--pill-n",prof.presets.length);
+  prof.presets.forEach(function(p){
     var b=document.createElement("button");
     b.type="button"; b.textContent=presetLabel(p);
-    b.setAttribute("aria-label",p+"倍（"+ZOOM_MM[String(p)]+"mm）");
+    b.setAttribute("aria-label",p+"倍（"+(prof.exact?"":"約")+
+      mmForZoom(p,prof)+"mm）");
     if(Math.abs(zoomState.value/p-1)<0.03) b.classList.add("on");
     b.addEventListener("click",function(){ animateZoom(p); });
     wrap.appendChild(b);
   });
   var z=zoomState.value;
   /* no （デジタル）suffix here: it makes the pill wider than the
-     landscape rail and clips; the adjust sheet's zoom note keeps it */
-  $("zoomReadout").textContent=z.toFixed(1)+"× / "+mmForZoom(z)+"mm";
-  $("zoomVal").textContent=z.toFixed(1)+"× / "+mmForZoom(z)+"mm";
+     landscape rail and clips; the adjust sheet's zoom note keeps it.
+     約 marks an estimated focal length on non-17-Pro profiles. */
+  var readout=z.toFixed(1)+"× / "+(prof.exact?"":"約")+mmForZoom(z,prof)+"mm";
+  $("zoomReadout").textContent=readout;
+  $("zoomVal").textContent=readout;
+  updateZoomNote();
 }
 function applyDigitalTransform(){
   /* scale composes with the counter-rotation in CSS via --dz, so digital
@@ -4416,7 +4700,7 @@ function applyDigitalTransform(){
 function applyZoomValue(z,opts){
   opts=opts||{};
   z=Math.max(zoomState.min,Math.min(zoomState.max,z));
-  if(opts.snap) z=snapZoom(z,zoomState.min,zoomState.max);
+  if(opts.snap) z=snapZoom(z,zoomState.min,zoomState.max,zoomState.profile.presets);
   zoomState.value=z;
   if(!opts.fromSlider) $("zoomRange").value=zoomToSlider(z,zoomState.min,zoomState.max);
   renderLensPills(); applyDigitalTransform();
@@ -4442,10 +4726,39 @@ function animateZoom(target){
   }
   zoomState.anim=requestAnimationFrame(step);
 }
+/* Re-derive the preset profile from the last reported range, the
+   device labels and the settings pick, without moving the zoom.
+   Called on camera start, when enumerateDevices labels arrive, and
+   when the user changes the model picker. */
+function refreshZoomProfile(){
+  var cap=zoomState.cap;
+  if(cap){
+    zoomState.profile=zoomProfileFor(cap.min,cap.max,cap.step,
+      deviceLabels,settings.zoomProfile);
+  }else if(zoomState.started){
+    /* camera/background running but no lens zoom reported */
+    zoomState.profile=settings.zoomProfile==="auto"
+      ? zoomProfileFor(null,null,null,deviceLabels,"auto")
+      : zoomProfileFor(zoomState.min,zoomState.max,null,
+          deviceLabels,settings.zoomProfile);
+  }else if(settings.zoomProfile!=="auto"){
+    /* not started yet: preview the picked model's full button set */
+    zoomState.profile=zoomProfileFor(null,null,null,[],settings.zoomProfile);
+    zoomState.min=zoomState.profile.presets[0];
+    zoomState.max=Math.max(8,zoomState.profile.presets[
+      zoomState.profile.presets.length-1]);
+  }else{
+    zoomState.profile=zoomProfileFor(0.5,8,null,[],"p17pro");
+    zoomState.min=0.5; zoomState.max=8;
+  }
+  zoomState.noteText=""; /* force the note + settings text to refresh */
+  renderLensPills();
+}
 function setupZoom(){
   var cap=zoomCap();
   zoomState.cap=cap;
   zoomState.digital=!cap;
+  zoomState.started=true;
   if(cap){ zoomState.min=cap.min; zoomState.max=cap.max; }
   else{ zoomState.min=1; zoomState.max=8; }
   var cur=1;
@@ -4453,9 +4766,7 @@ function setupZoom(){
   cur=Math.max(zoomState.min,Math.min(zoomState.max,cur));
   var range=$("zoomRange");
   range.disabled=false; $("zoomOutBtn").disabled=false; $("zoomInBtn").disabled=false;
-  $("zoomNote").textContent=cap
-    ? "レンズ倍率 "+cap.min+"〜"+cap.max+"×。ピンチや上のボタンで切り替わるよ（iPhoneでは物理レンズも切り替わる想定）。"
-    : "この環境ではレンズズームが使えないので、デジタル切り抜きズーム（1〜8×）で代用するよ。プレビューと保存は同じ画角だよ。";
+  refreshZoomProfile();
   applyZoomValue(cur,{});
 }
 $("zoomRange").addEventListener("input",function(e){
@@ -4626,7 +4937,7 @@ frameEl.addEventListener("pointermove",function(e){
   if(pointerCount===2&&pinchStart){
     e.preventDefault();
     applyZoomValue(pinchZoom(pinchStart.zoom,pinchStart.dist,pointerDist(),
-      zoomState.min,zoomState.max),{});
+      zoomState.min,zoomState.max,zoomState.profile.presets),{});
   }else if(tapStart){
     var dx=e.clientX-tapStart.cx, dy=e.clientY-tapStart.cy;
     if(dx*dx+dy*dy>144){ clearTimeout(longPressTimer); }
@@ -4750,6 +5061,16 @@ function buildDiagnostics(){
   }else{
     lines.push("カメラ未起動");
   }
+  lines.push("倍率ボタン: 設定="+settings.zoomProfile+
+    " 判定="+zoomState.profile.key+"（"+zoomState.profile.name+"）"+
+    " ボタン="+zoomPresetsText(zoomState.profile)+
+    " 焦点距離="+(zoomState.profile.exact?"正確":"目安（約）")+
+    " 光学目安="+presetLabel(zoomState.profile.optical)+"×"+
+    (zoomState.profile.clamped.length
+      ?" 範囲外で非表示="+zoomState.profile.clamped.join("/")+"×":"")+
+    " 検出範囲="+(zoomState.cap
+      ?zoomState.cap.min+"〜"+zoomState.cap.max+"× step="+(zoomState.cap.step||"-")
+      :"未検出（デジタル）"));
   lines.push("ImageCapture: "+(typeof ImageCapture!=="undefined"
     ?"あり（画角をプレビューと確実に合わせられないため未使用）":"なし"));
   lines.push("撮影経路: "+capturePath);
@@ -5605,6 +5926,11 @@ $("video").addEventListener("resize",function(){
    data. Quota / IDB failures keep the in-memory session working
    and surface a note in settings instead of crashing. */
 var currentFolderKey=null;
+/* The MEGA folders the current list was loaded from, one
+   descriptor ({nodeId,name,path,cutKeys}) per place/subfolder,
+   empty for local imports. Persisted with the session so toggles
+   after a task-kill still save 完了／未完了 back into each folder. */
+var loadedFolders=[];
 var persistSaving=false, persistAgain=false, persistError=false,
     persistReady=false, persistPending=false, persistClearPending=false,
     persistDirty=false, persistRequested=false;
@@ -5684,12 +6010,14 @@ function sessionSnapshot(){
   var blobs={};
   var meta={v:1,savedAt:Date.now(),currentId:currentId,uid:uid,
     nextImportSeq:nextImportSeq,
-    folderKey:currentFolderKey,lastShot:lastShot,
+    folderKey:currentFolderKey,loadedFolders:loadedFolders,
+    lastShot:lastShot,
     refs:refs.map(function(r){
       blobs["r"+r.id]=storableBlob(r.file);
       return {id:r.id,seq:r.seq,name:r.name,place:r.place||"",
         title:r.title||"",done:!!r.done,
         doneKeys:doneKeysForRef(r),megaId:r.megaId||"",
+        sourceFolderKey:r.sourceFolderKey||"",
         shots:r.shots.map(function(s){
           blobs["s"+s.id]=storableBlob(s.blob); return shotMeta(s);
         })};
@@ -5812,7 +6140,8 @@ $("clearSavedBtn").addEventListener("click",function(){
   }
   clearTimeout(clearSavedTimer);
   clearSavedArmed=false; btn.textContent="保存データを消す";
-  currentFolderKey=null;
+  currentFolderKey=null; loadedFolders=[];
+  megaFolderSaveUpdateUI();
   resetSession();
   toast("保存データを消したよ（完了状態は残るよ）");
 });
@@ -5872,7 +6201,8 @@ function restoreSession(){
            done-state store existed; the store (loaded in parallel)
            also re-applies via applyDoneStateToRefs */
         done:!!m.done||shots.length>0||doneStateHas(keys),
-        doneKeys:keys,megaId:m.megaId||"",edgeUrl:null,
+        doneKeys:keys,megaId:m.megaId||"",
+        sourceFolderKey:m.sourceFolderKey||"",edgeUrl:null,
         thumbUrl:null,thumbQueued:false,thumbFailed:false});
     });
     refs=restoredRefs;
@@ -5880,6 +6210,13 @@ function restoreSession(){
     uid=Math.max(uid,meta.uid||1,maxId+1);
     nextImportSeq=Math.max(nextImportSeq,meta.nextImportSeq||1,maxSeq+1);
     currentFolderKey=meta.folderKey||null;
+    loadedFolders=(Array.isArray(meta.loadedFolders)
+      ?meta.loadedFolders
+      :(meta.loadedFolder?[meta.loadedFolder]:[]))
+      .filter(function(d){
+        return d&&d.name&&Array.isArray(d.cutKeys);
+      });
+    megaFolderSaveUpdateUI();
     currentId=refById(meta.currentId)?meta.currentId
       :((refs.filter(function(r){return !isDone(r)})[0]||refs[0]||{}).id||null);
     lastShot=(meta.lastShot&&findShot(meta.lastShot.refId,meta.lastShot.shotId))
@@ -6031,7 +6368,7 @@ function persistDoneState(r,value){
   doneStateTx(function(store){
     allKeys.forEach(function(k){ store.put(record,k); });
   }).catch(doneStateWriteFailed);
-  megaSyncQueueUpload();
+  megaSyncQueueUpload(r);
 }
 function markRefDone(r,value){
   r.done=!!value;
@@ -6228,8 +6565,14 @@ $("clearDoneBtn").addEventListener("click",function(){
    megajs Storage and the done-state records (including 未完了
    tombstones, so an un-mark on one device is not resurrected by
    another) are kept in 聖地カメラ同期/seichi-camera-sync.json in the
-   account root. Images, shared-link keys and credentials are never
-   in that file. The password and 2FA code are used for the login
+   account root, and each folder images were loaded from (every
+   place/subfolder individually) also gets its own cuts' records
+   in seichi-camera-status.json inside that folder itself
+   (located in the account by node id, else name/path + file-name
+   match; a toggle rewrites only its cut's folder file, and the
+   dedicated folder is the fallback when a folder cannot be
+   located or written). Images, shared-link keys and credentials
+   are never in that file. The password and 2FA code are used for the login
    request only: the fields are cleared as soon as login starts and
    neither value is stored, logged, or put in diagnostics. What may
    be stored on-device (IndexedDB, only while 「ログイン状態をこの
@@ -6244,6 +6587,7 @@ $("clearDoneBtn").addEventListener("click",function(){
 /* MEGA-SYNC-CORE-START */
 var MEGA_SYNC_FOLDER="聖地カメラ同期";
 var MEGA_SYNC_FILE="seichi-camera-sync.json";
+var MEGA_STATUS_FILE="seichi-camera-status.json";
 function megaSyncEntryId(keys,fallback){
   for(var i=0;i<keys.length;i++)
     if(keys[i].indexOf("mega:")===0) return keys[i];
@@ -6407,6 +6751,116 @@ function megaSyncIsBrokenSyncFileError(err){
 function megaSyncIsSyncFileName(name){
   return /^seichi-camera-sync(?: ?\(\d+\))?\.json$/.test(name||"");
 }
+/* Same duplicate-renaming rule for the status file saved into a
+   loaded folder itself (seichi-camera-status(1).json etc.). */
+function megaSyncIsStatusFileName(name){
+  return /^seichi-camera-status(?: ?\(\d+\))?\.json$/.test(name||"");
+}
+function megaSyncFolderDescriptorKey(descriptor){
+  if(!descriptor) return "";
+  if(descriptor.nodeId) return "id:"+descriptor.nodeId;
+  return "path:"+((descriptor.path||[]).join("/"));
+}
+/* Image file names of a loaded folder, recovered from its np: keys
+   (np:<name>|<place>), for matching an account folder by content. */
+function megaSyncDescriptorImageNames(descriptor){
+  var names=[], seen={};
+  ((descriptor&&descriptor.cutKeys)||[]).forEach(function(k){
+    if(k.indexOf("np:")!==0) return;
+    var rest=k.slice(3), bar=rest.lastIndexOf("|");
+    var name=bar>=0?rest.slice(0,bar):rest;
+    if(name&&!seen[name]){ seen[name]=true; names.push(name); }
+  });
+  return names;
+}
+/* Only this folder's cuts go into its status file: entries whose
+   alias keys intersect the folder's cut keys (tombstones included,
+   so an un-mark saved here wins on the next import too). */
+function megaSyncEntriesForCuts(entries,cutKeys){
+  var wanted={};
+  (cutKeys||[]).forEach(function(k){ wanted[k]=true; });
+  if(!Object.keys(wanted).length) return [];
+  return (entries||[]).filter(function(e){
+    return e&&e.keys&&e.keys.some(function(k){ return wanted[k]; });
+  });
+}
+/* Locate, inside the logged-in account tree, the folder a shared
+   link was imported from. Exact node id first (the usual case for
+   the user's own folders). Otherwise same-name folders are scored
+   by how much of the imported path matches their account path
+   (suffix) and by how many of the imported image file names they
+   contain; a tie at the top is ambiguous and returns no folder,
+   so a status file is never written into the wrong folder.
+   Returns {folder,via,path} or {folder:null,reason}. */
+function megaSyncLocateAccountFolder(root,descriptor){
+  if(!root||!descriptor||!descriptor.name)
+    return {folder:null,reason:"notfound"};
+  var folders=[], visited=0;
+  (function walk(node,path,depth){
+    if(!node||depth>40||visited>30000) return;
+    (node.children||[]).forEach(function(child){
+      if(!child||!child.directory) return;
+      visited++;
+      var childPath=path.concat([child.name||""]);
+      folders.push({node:child,path:childPath});
+      walk(child,childPath,depth+1);
+    });
+  })(root,[],0);
+  if(descriptor.nodeId){
+    for(var i=0;i<folders.length;i++){
+      var n=folders[i].node;
+      if(n.nodeId===descriptor.nodeId||n.h===descriptor.nodeId)
+        return {folder:n,via:"id",path:folders[i].path};
+    }
+  }
+  var imageNames=megaSyncDescriptorImageNames(descriptor);
+  var wantedName={};
+  imageNames.forEach(function(name){ wantedName[name]=true; });
+  var wantPath=descriptor.path&&descriptor.path.length
+    ?descriptor.path:[descriptor.name];
+  function subtreeFileNames(node,depth,out){
+    if(!node||depth>40) return out;
+    (node.children||[]).forEach(function(child){
+      if(!child) return;
+      if(child.directory) subtreeFileNames(child,depth+1,out);
+      else if(child.name) out[child.name]=true;
+    });
+    return out;
+  }
+  var candidates=[];
+  folders.forEach(function(f){
+    if(f.node.name!==descriptor.name) return;
+    var suffix=0;
+    while(suffix<wantPath.length&&suffix<f.path.length&&
+        wantPath[wantPath.length-1-suffix]===
+          f.path[f.path.length-1-suffix]) suffix++;
+    var present=subtreeFileNames(f.node,0,{});
+    var overlap=0;
+    imageNames.forEach(function(name){
+      if(present[name]) overlap++;
+    });
+    var hasStatus=(f.node.children||[]).some(function(c){
+      return c&&!c.directory&&megaSyncIsStatusFileName(c.name);
+    });
+    var eligible=suffix>=2||
+      (imageNames.length>0&&overlap>=Math.min(2,imageNames.length))||
+      (hasStatus&&overlap>=1);
+    if(eligible)
+      candidates.push({node:f.node,path:f.path,suffix:suffix,
+        overlap:overlap,hasStatus:hasStatus});
+  });
+  if(!candidates.length) return {folder:null,reason:"notfound"};
+  candidates.sort(function(a,b){
+    return (b.suffix-a.suffix)||(b.overlap-a.overlap)||
+      ((b.hasStatus?1:0)-(a.hasStatus?1:0));
+  });
+  var top=candidates[0], second=candidates[1];
+  if(second&&second.suffix===top.suffix&&
+      second.overlap===top.overlap&&
+      !!second.hasStatus===!!top.hasStatus)
+    return {folder:null,reason:"ambiguous"};
+  return {folder:top.node,via:"path",path:top.path};
+}
 /* MEGA file fingerprint (node attribute "c"), as computed by the
    official SDK (meganz/sdk src/filefingerprint.cpp) and webclient.
    megajs never sets it, and without it MEGAsync refuses to sync
@@ -6486,9 +6940,59 @@ var megaSyncStorage=null, megaSyncEmail="", megaSyncBusy=false,
 /* Last upload diagnostics (node id / byte size / method / cleanup
    counts only — never keys or credentials), shown in 診断. */
 var megaSyncLastUpload=null;
+/* Folder-internal saving: descriptors queued for a status-file
+   write (a toggle just before switching folders still saves into
+   the folder it belonged to) and the last result per folder, for
+   the フォルダ内保存 note in 設定. */
+var megaFolderPending={}, megaFolderSaveStates={};
 var doneStateClearedAt=0;
 function megaSyncSetStatus(text){
   var el=$("megaSyncStatus"); if(el) el.textContent=text;
+}
+function megaFolderSaveUpdateUI(){
+  var el=$("megaFolderSaveStatus"); if(!el) return;
+  if(!megaSyncStorage){
+    el.textContent="フォルダ内保存：未ログイン"+
+      "（ログインすると、読み込んだ各フォルダの中にそれぞれ "+
+      MEGA_STATUS_FILE+" を保存するよ）";
+    return;
+  }
+  if(!loadedFolders.length){
+    el.textContent="フォルダ内保存：MEGAフォルダ未読み込み"+
+      "（MEGAフォルダを読み込むと、各フォルダの中にそれぞれ "+
+      MEGA_STATUS_FILE+" を保存するよ）";
+    return;
+  }
+  var okNames=[], ngStates=[], unknown=0, lastAt=0;
+  loadedFolders.forEach(function(d){
+    var state=megaFolderSaveStates[
+      megaSyncFolderDescriptorKey(d)];
+    if(!state) unknown++;
+    else if(state.ok){
+      okNames.push(d.name);
+      if(state.at>lastAt) lastAt=state.at;
+    }else ngStates.push(state);
+  });
+  function nameList(names){
+    var shown=names.slice(0,3).map(function(n){
+      return "「"+n+"」";
+    }).join("");
+    if(names.length>3) shown+="ほか"+(names.length-3)+"フォルダ";
+    return shown;
+  }
+  var parts=[];
+  if(okNames.length)
+    parts.push("可 "+nameList(okNames)+"の中に保存済み"+
+      (lastAt?" "+megaSyncClock(lastAt):""));
+  if(ngStates.length)
+    parts.push("不可 "+nameList(ngStates.map(function(st){
+        return st.folderName;
+      }))+"（"+ngStates[0].reason+"）。その分は「"+
+      MEGA_SYNC_FOLDER+"」フォルダに保存したよ");
+  if(unknown)
+    parts.push("確認中 "+unknown+"フォルダ"+
+      "（同期すると各フォルダの中に保存するよ）");
+  el.textContent="フォルダ内保存："+parts.join("／");
 }
 function megaSyncClock(ts){
   var d=new Date(ts);
@@ -6515,6 +7019,21 @@ function megaSyncDiagText(){
           " ("+u.deleteErrors.join(" / ")+")":""):"")+
       (u.broken?" brokenRepaired="+u.broken:"");
   }
+  if(loadedFolders.length){
+    var fsOk=0, fsNg=0, fsUnknown=0;
+    loadedFolders.forEach(function(d){
+      var fs=megaFolderSaveStates[
+        megaSyncFolderDescriptorKey(d)];
+      if(!fs) fsUnknown++;
+      else if(fs.ok) fsOk++;
+      else fsNg++;
+    });
+    base+=" folderSave=ok"+fsOk+"/ng"+fsNg+
+      "/unknown"+fsUnknown+
+      " folders="+loadedFolders.map(function(d){
+        return "「"+d.name+"」";
+      }).join("");
+  }
   return base;
 }
 function megaSyncUpdateUI(){
@@ -6528,6 +7047,7 @@ function megaSyncUpdateUI(){
   $("megaSyncNowBtn").disabled=busy;
   $("megaSyncLogoutBtn").disabled=megaSyncLoggingIn;
   $("megaSyncRemember").checked=settings.megaSyncRemember!==false;
+  megaFolderSaveUpdateUI();
 }
 function megaSyncWithTimeout(promise,ms,message){
   return Promise.race([promise,new Promise(function(_,reject){
@@ -6618,10 +7138,11 @@ function megaSyncFindFolder(storage){
    the repair path for files written by the old truncated upload.
    Any other error (network, quota, session) still aborts, so a
    readable remote is never overwritten from a partial download. */
-function megaSyncDownloadRemote(folder){
+function megaSyncDownloadRemote(folder,isNameFn){
+  var isName=isNameFn||megaSyncIsSyncFileName;
   var seen={}, files=[];
   (folder.children||[]).forEach(function(child){
-    if(child.directory||!megaSyncIsSyncFileName(child.name)) return;
+    if(child.directory||!isName(child.name)) return;
     var key=child.nodeId||("obj"+files.length);
     if(seen[key]) return;
     seen[key]=true; files.push(child);
@@ -6672,13 +7193,14 @@ function megaSyncDownloadRemote(folder){
    MEGAsync reports 「ファイルのフィンガープリントがありません」
    and will not download the file into a synced folder. The
    fingerprint mtime is the payload's updatedAt (seconds). */
-function megaSyncUpload(folder,payload,oldFiles,brokenCount){
+function megaSyncUpload(folder,payload,oldFiles,brokenCount,fileName){
+  fileName=fileName||MEGA_SYNC_FILE;
   var json=JSON.stringify(payload);
   var bytes=new TextEncoder().encode(json);
   var fingerprint=megaSyncFingerprint(bytes,
     Math.floor((payload.updatedAt||Date.now())/1000));
   var stream=folder.upload(
-    {name:MEGA_SYNC_FILE,size:bytes.length,
+    {name:fileName,size:bytes.length,
      attributes:{c:fingerprint}},bytes);
   var uploadedPromise=new Promise(function(resolve,reject){
     var settled=false;
@@ -6691,17 +7213,19 @@ function megaSyncUpload(folder,payload,oldFiles,brokenCount){
     if(stream&&stream.complete&&
         typeof stream.complete.then==="function")
       stream.complete.then(ok,ng);
-    else ng(new Error("同期ファイルのアップロードを開始できなかったよ"));
+    else ng(new Error("保存ファイル（"+fileName+"）のアップロードを開始できなかったよ"));
   });
   return megaSyncWithTimeout(uploadedPromise,120000,
-    "同期ファイルのアップロードが終わらなかったよ。"+
+    "保存ファイル（"+fileName+"）のアップロードが終わらなかったよ。"+
     "通信環境を確認してもう一度同期してね")
   .then(function(uploaded){
     if(!uploaded||!uploaded.nodeId)
-      throw new Error("同期ファイルのアップロード結果が読み取れなかったよ");
+      throw new Error("保存ファイル（"+fileName+
+        "）のアップロード結果が読み取れなかったよ");
     if(typeof uploaded.size==="number"&&
         uploaded.size!==bytes.length)
-      throw new Error("同期ファイルのサイズが合わなかったよ（"+
+      throw new Error("保存ファイル（"+fileName+
+        "）のサイズが合わなかったよ（"+
         uploaded.size+"/"+bytes.length+"バイト）");
     var targets=[], seen={};
     (oldFiles||[]).forEach(function(file){
@@ -6747,15 +7271,122 @@ function megaSyncUpload(folder,payload,oldFiles,brokenCount){
     });
     return chain.then(function(){
       var info={nodeId:uploaded.nodeId,size:bytes.length,
+        fileName:fileName,folderName:folder.name||"",
         method:"uint8array",fingerprint:fingerprintPresent,
         fingerprintRepaired:fingerprintRepaired,
         duplicates:targets.length,deleted:deleted,
         deleteFailed:deleteFailed,deleteErrors:deleteErrors,
         broken:brokenCount||0,at:Date.now()};
-      megaSyncLastUpload=info;
+      if(fileName===MEGA_SYNC_FILE) megaSyncLastUpload=info;
       return info;
     });
   });
+}
+
+/* Queue a folder for a status-file write. The descriptor is kept
+   even if the user imports another folder before the debounce
+   fires, so the toggle still lands in its own folder. */
+function megaFolderEnqueue(descriptor){
+  if(!descriptor) return;
+  var key=megaSyncFolderDescriptorKey(descriptor);
+  if(!megaFolderPending[key])
+    megaFolderPending[key]={descriptor:descriptor,attempts:0};
+}
+function megaFolderTargets(){
+  return Object.keys(megaFolderPending).map(function(key){
+    return {descriptor:megaFolderPending[key].descriptor,key:key};
+  });
+}
+/* EACCESS on a folder read/write means no permission on that
+   folder (e.g. someone else's shared folder), not bad credentials */
+function megaFolderErrorMessage(err){
+  var msg=String((err&&err.message)||err||"");
+  if(/EACCESS|\(-11\)/i.test(msg))
+    return "このフォルダへの権限がないみたいだよ";
+  return megaSyncErrorMessage(err);
+}
+function megaFolderRecordResult(result,ok){
+  megaFolderSaveStates[result.key]={ok:ok,at:Date.now(),
+    folderName:result.descriptor.name||"",
+    reason:result.reason||"",via:result.via||""};
+  if(ok||!result.folder){
+    /* saved, or definitively not locatable in this account: the
+       dedicated sync folder is the fallback until the next toggle
+       or import queues this folder again */
+    delete megaFolderPending[result.key];
+  }else{
+    /* read/write failure may be transient: retry on later syncs,
+       but give up queueing a previous folder after a few tries
+       (a later toggle / import / manual sync queues it again) */
+    var pending=megaFolderPending[result.key];
+    if(pending){
+      pending.attempts=(pending.attempts||0)+1;
+      if(pending.attempts>=3) delete megaFolderPending[result.key];
+    }
+    megaSyncPending=true;
+  }
+  megaFolderSaveUpdateUI();
+}
+/* Merge a status file's text (from a ZIP / folder pick) into the
+   local records by timestamp, then propagate via sync. A broken
+   or foreign file is ignored, never an import error. */
+function megaMergeStatusText(text){
+  return doneStateReady.then(function(){
+    var parsed=megaSyncParsePayload(text);
+    var merged=megaSyncMergeEntries(megaSyncLocalEntries(),
+      parsed.entries,doneStateClearedAt,parsed.clearedAt);
+    megaSyncApplyMerged(merged.entries,merged.clearedAt);
+    megaSyncQueueUpload();
+    return true;
+  }).catch(function(){ return false; });
+}
+/* Status files inside an imported shared folder (its own, plus any
+   in subfolders saved when those were loaded directly). */
+function megaCollectStatusNodes(node){
+  var out=[];
+  (function walk(n,depth){
+    if(!n||depth>40||out.length>=20) return;
+    (n.children||[]).forEach(function(child){
+      if(!child||out.length>=20) return;
+      if(child.directory) walk(child,depth+1);
+      else if(megaSyncIsStatusFileName(child.name)) out.push(child);
+    });
+  })(node,0);
+  return out;
+}
+/* On importing a MEGA folder, read its status file(s) through the
+   shared link (no login needed) and merge 完了／未完了 by
+   timestamp. Failures are silent here: the account sync below
+   re-reads the same file when logged in, and the import itself
+   must never break over a status file. */
+function megaImportFolderStatus(job){
+  var nodes=megaCollectStatusNodes(job&&job.model&&job.model.node);
+  if(!nodes.length) return Promise.resolve(false);
+  return doneStateReady.then(function(){
+    var entries=[], clearedAt=0, readable=0;
+    var chain=Promise.resolve();
+    nodes.forEach(function(node){
+      chain=chain.then(function(){
+        return node.downloadBuffer();
+      }).then(function(buf){
+        var parsed=megaSyncParsePayload(
+          new TextDecoder("utf-8").decode(buf));
+        entries=entries.concat(parsed.entries);
+        clearedAt=Math.max(clearedAt,parsed.clearedAt);
+        readable++;
+      },function(){ /* broken/unreadable copy: skip it */ });
+    });
+    return chain.then(function(){
+      if(!readable||job.cancelled) return false;
+      var merged=megaSyncMergeEntries(megaSyncLocalEntries(),
+        entries,doneStateClearedAt,clearedAt);
+      megaSyncApplyMerged(merged.entries,merged.clearedAt);
+      /* propagate what the folders knew to the dedicated file
+         (and back into each folder, cleaned to one copy) */
+      megaSyncQueueUpload(null,job.sources);
+      return true;
+    });
+  }).catch(function(){ return false; });
 }
 function megaSyncPerform(opts){
   opts=opts||{};
@@ -6765,6 +7396,19 @@ function megaSyncPerform(opts){
   megaSyncSetStatus("同期中…");
   megaSyncUpdateUI();
   var storage=megaSyncStorage;
+  /* Folders whose status file should be written this sync: the
+     queued ones (a toggle queues only its cut's folder; import /
+     login / manual sync queue every loaded folder). Each is
+     located in the account, read and merged first, then written
+     back with only its own cuts; the dedicated sync file always
+     carries everything and is the fallback when a folder cannot
+     be located or written. */
+  if(opts.includeLoaded)
+    loadedFolders.forEach(megaFolderEnqueue);
+  var folderResults=megaFolderTargets().map(function(t){
+    return {descriptor:t.descriptor,key:t.key,folder:null,via:"",
+      remote:null,error:"",reason:"",uploaded:false,info:null};
+  });
   var work=doneStateReady.then(function(){
     if(opts.reload&&storage.reload)
       return megaSyncWithTimeout(storage.reload(),90000,
@@ -6773,18 +7417,100 @@ function megaSyncPerform(opts){
     return megaSyncFindFolder(storage);
   }).then(function(folder){
     return megaSyncDownloadRemote(folder).then(function(remote){
-      var merged=megaSyncMergeEntries(megaSyncLocalEntries(),
-        remote.entries,doneStateClearedAt,remote.clearedAt);
-      var finalEntries=megaSyncApplyMerged(merged.entries,
-        merged.clearedAt);
-      var payload=megaSyncBuildPayload(finalEntries,
-        doneStateClearedAt,Date.now());
-      return megaSyncUpload(folder,payload,remote.files,
-        remote.broken?remote.broken.length:0);
+      var chain=Promise.resolve();
+      folderResults.forEach(function(result){
+        chain=chain.then(function(){
+          var located=megaSyncLocateAccountFolder(
+            storage.root,result.descriptor);
+          if(!located||!located.folder){
+            result.reason=(located&&
+                located.reason==="ambiguous")
+              ?"同名のフォルダが複数あって特定できなかったよ"
+              :"ログイン中のアカウント内に同じフォルダが"+
+                "見つからなかったよ";
+            return;
+          }
+          result.folder=located.folder; result.via=located.via;
+          return megaSyncDownloadRemote(result.folder,
+            megaSyncIsStatusFileName)
+          .then(function(fremote){ result.remote=fremote; },
+            function(err){
+              /* never overwrite a folder file we could not read */
+              result.error=megaFolderErrorMessage(err);
+              result.reason="フォルダ内の完了状況を"+
+                "読み取れなかったよ（"+result.error+"）";
+            });
+        });
+      });
+      return chain.then(function(){
+        var remoteEntries=remote.entries.slice();
+        var clearedAt=remote.clearedAt;
+        folderResults.forEach(function(result){
+          if(!result.remote) return;
+          remoteEntries=remoteEntries.concat(result.remote.entries);
+          clearedAt=Math.max(clearedAt,result.remote.clearedAt);
+        });
+        var merged=megaSyncMergeEntries(megaSyncLocalEntries(),
+          remoteEntries,doneStateClearedAt,clearedAt);
+        var finalEntries=megaSyncApplyMerged(merged.entries,
+          merged.clearedAt);
+        var payload=megaSyncBuildPayload(finalEntries,
+          doneStateClearedAt,Date.now());
+        return megaSyncUpload(folder,payload,remote.files,
+          remote.broken?remote.broken.length:0)
+        .then(function(info){
+          var upChain=Promise.resolve();
+          folderResults.forEach(function(result){
+            upChain=upChain.then(function(){
+              if(!result.folder||result.error){
+                megaFolderRecordResult(result,false);
+                return;
+              }
+              var cutKeys=(result.descriptor.cutKeys||[]).slice();
+              /* this folder's cuts currently in the list (their
+                 alias keys may have grown since the import) */
+              refs.forEach(function(r){
+                if(r.sourceFolderKey!==result.key) return;
+                doneKeysForRef(r).forEach(function(k){
+                  if(cutKeys.indexOf(k)<0) cutKeys.push(k);
+                });
+              });
+              var folderPayload=megaSyncBuildPayload(
+                megaSyncEntriesForCuts(finalEntries,cutKeys),
+                doneStateClearedAt,Date.now());
+              folderPayload.scope="folder";
+              folderPayload.folder={
+                name:result.descriptor.name||"",
+                nodeId:result.descriptor.nodeId||""};
+              return megaSyncUpload(result.folder,folderPayload,
+                result.remote?result.remote.files:[],
+                result.remote&&result.remote.broken
+                  ?result.remote.broken.length:0,
+                MEGA_STATUS_FILE)
+              .then(function(finfo){
+                result.uploaded=true; result.info=finfo;
+                megaFolderRecordResult(result,true);
+              },function(err){
+                result.error=megaFolderErrorMessage(err);
+                result.reason="フォルダに書き込めなかったよ（"+
+                  result.error+"）";
+                megaFolderRecordResult(result,false);
+              });
+            });
+          });
+          return upChain.then(function(){ return info; });
+        });
+      });
     });
   });
   return work.then(function(info){
     megaSyncLastAt=Date.now(); megaSyncLastError="";
+    var uploadedFolders=folderResults.filter(function(result){
+      return result.uploaded;
+    });
+    var failedFolders=folderResults.filter(function(result){
+      return !result.uploaded;
+    });
     megaSyncSetStatus("同期済み "+megaSyncClock(megaSyncLastAt)+
       "（完了"+doneStateCount()+"件）。"+
       (info&&info.broken?
@@ -6796,7 +7522,19 @@ function megaSyncPerform(opts){
       (info&&info.deleteFailed?
         "古い同期ファイル"+info.deleteFailed+
         "件は消せなかったよ。もう一度同期してみてね。":"")+
-      "完了／未完了はMEGAクラウドにも保存されているよ");
+      (uploadedFolders.length?
+        "読み込んだ"+uploadedFolders.length+"フォルダの中の "+
+        MEGA_STATUS_FILE+" にも完了状況を保存したよ":"")+
+      (failedFolders.length?
+        (uploadedFolders.length?"。":"")+
+        "フォルダ内保存は「"+failedFolders[0].descriptor.name+
+        "」"+(failedFolders.length>1
+          ?"ほか"+(failedFolders.length-1)+"フォルダ":"")+
+        "で不可だったよ（"+failedFolders[0].reason+
+        "）。その分は「"+MEGA_SYNC_FOLDER+
+        "」フォルダに保存したよ":"")+
+      (!folderResults.length?
+        "完了／未完了はMEGAクラウドにも保存されているよ":""));
   },function(err){
     megaSyncLastError=megaSyncErrorMessage(err);
     megaSyncPending=true;
@@ -6819,9 +7557,24 @@ function megaSyncPerform(opts){
 }
 /* Called on every 完了／未完了 toggle (and clear): debounce-upload
    while logged in; while logged out / offline the local store is
-   already saved and merges on the next login / online sync. */
-function megaSyncQueueUpload(){
+   already saved and merges on the next login / online sync.
+   With a ref, only that cut's folder status file is queued; with
+   an explicit descriptor list, only those folders; with neither
+   (clear / status-file merge), every loaded folder. */
+function megaSyncQueueUpload(ref,descriptors){
   megaSyncPending=true;
+  if(descriptors&&descriptors.length){
+    descriptors.forEach(megaFolderEnqueue);
+  }else if(ref){
+    if(ref.sourceFolderKey){
+      loadedFolders.forEach(function(d){
+        if(megaSyncFolderDescriptorKey(d)===ref.sourceFolderKey)
+          megaFolderEnqueue(d);
+      });
+    }
+  }else{
+    loadedFolders.forEach(megaFolderEnqueue);
+  }
   if(!megaSyncStorage) return;
   if(megaSyncTimer) clearTimeout(megaSyncTimer);
   megaSyncTimer=setTimeout(function(){
@@ -6898,7 +7651,7 @@ function megaSyncLogin(){
     megaSyncUpdateUI();
     megaSyncSetStatus("ログインできたよ。同期中…");
     return megaSyncSaveSession().then(function(){
-      return megaSyncPerform({});
+      return megaSyncPerform({includeLoaded:true});
     });
   },function(err){
     password=""; code="";
@@ -6913,6 +7666,7 @@ function megaSyncLogout(){
   var storage=megaSyncStorage;
   megaSyncStorage=null; megaSyncEmail="";
   megaSyncLastAt=0; megaSyncLastError=""; megaSyncPending=false;
+  megaFolderPending={}; megaFolderSaveStates={};
   if(megaSyncTimer){ clearTimeout(megaSyncTimer); megaSyncTimer=null; }
   $("megaSyncPassword").value="";
   $("megaSyncCode").value="";
@@ -6953,7 +7707,8 @@ function megaSyncRestore(){
       megaSyncStorage=storage;
       megaSyncLastError="";
       megaSyncUpdateUI();
-      return megaSyncPerform({}).then(function(){ return true; });
+      return megaSyncPerform({includeLoaded:true})
+        .then(function(){ return true; });
     },function(err){
       megaSyncLastError=megaSyncErrorMessage(err);
       if(megaSyncIsSessionExpired(err)){
@@ -6978,7 +7733,7 @@ $("megaSyncCode").addEventListener("keydown",function(e){
   if(e.key==="Enter") megaSyncLogin();
 });
 $("megaSyncNowBtn").addEventListener("click",function(){
-  megaSyncPerform({reload:true});
+  megaSyncPerform({reload:true,includeLoaded:true});
 });
 $("megaSyncLogoutBtn").addEventListener("click",megaSyncLogout);
 $("megaSyncRemember").addEventListener("change",function(e){
@@ -6995,7 +7750,8 @@ $("megaSyncRemember").addEventListener("change",function(e){
   }
 });
 window.addEventListener("online",function(){
-  if(megaSyncStorage&&megaSyncPending) megaSyncPerform({reload:true});
+  if(megaSyncStorage&&megaSyncPending)
+    megaSyncPerform({reload:true,includeLoaded:true});
   else if(!megaSyncStorage&&megaSyncPending) megaSyncRestore();
 });
 megaSyncUpdateUI();
