@@ -155,7 +155,6 @@
   .cam-top .t{flex:1 1 150px}
   #rotateBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #rotateBtn.on{background:var(--accent);color:#06202a}
-  #panelBtn,#camNextQuickBtn{display:none}
   #camView.is-landscape.open{display:block}
   #camView.is-landscape .cam-main{position:absolute;inset:0;display:block}
   #camView.is-landscape .frame-wrap{position:absolute;inset:0;container-type:size;
@@ -170,7 +169,6 @@
   #camView.is-landscape #rotateBtn.on{background:var(--accent)}
   #camView.is-landscape .cam-top .t .l{font-size:14px}
   #camView.is-landscape .cam-top .t .f{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}
-  #camView.is-landscape #panelBtn,#camView.is-landscape #camNextQuickBtn{display:inline-block}
   #camView.is-landscape .cam-controls{position:absolute;top:0;bottom:0;left:-240px;width:228px;z-index:25;
     overflow-y:auto;overflow-x:hidden;background:rgba(11,14,19,.94);
     border-right:1px solid var(--line);transition:left .25s ease;
@@ -237,7 +235,6 @@
   html,body{height:100%;overflow:hidden}
   body{padding-bottom:0}
   #camView{display:flex}
-  #panelBtn{display:inline-block}
   .cam-top{flex:0 0 auto;gap:8px;align-items:center;
     padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) 8px calc(10px + env(safe-area-inset-left,0px))}
   .cam-top button{min-height:42px;padding:8px 11px;font-size:14px}
@@ -917,20 +914,20 @@
   #megaOpenBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
   #settingsSheet #importFolderBtn{border-color:var(--accent);color:var(--accent);background:#12242c}
 
-  /* ===== settings sheet: tabs, about 40% of the stage in landscape =====
-     Settings used to be one long scroll. Four tabs （基本／読み込み／
+  /* ===== settings sheet: tabs, about 48% of the stage in landscape =====
+     Settings used to be one long scroll. Five tabs （基本／調整／読み込み／
      MEGA同期／その他） keep each panel short; the sheet body scrolls
      internally only when a panel still overflows. Landscape width is
-     ~40% of the stage (a % of #camView, like the MEGA sheet, so the
+     ~48% of the stage (a % of #camView, like the MEGA sheet, so the
      manually-rotated stage gets the same proportion), floored so the
      tab labels and inputs stay usable on a phone. Portrait keeps the
      full-width bottom sheet, taller so panels fit without jumping. */
-  #camView.is-landscape #settingsSheet{width:clamp(340px,40%,520px)}
+  #camView.is-landscape #settingsSheet{width:clamp(360px,48%,640px)}
   #camView:not(.is-landscape) #settingsSheet{height:min(92%,780px);max-height:92%}
   #settingsSheet .sheet-body{flex:1 1 auto;min-height:0}
   .settings-tabs{display:flex;gap:6px;padding:8px 14px 6px;flex:0 0 auto}
   .settings-tabs button{flex:1 1 0;min-width:0;min-height:44px;
-    padding:6px 2px;font-size:13.5px;white-space:nowrap}
+    padding:6px 1px;font-size:13px;white-space:nowrap}
   .settings-tabs button.active{border-color:var(--accent);
     color:var(--accent);background:#12242c}
   .settings-tab-panel[hidden]{display:none}
@@ -1203,17 +1200,28 @@
   #camView.is-landscape .cam-top .t .l{font-size:13px}
   #camView.is-landscape .cam-top .t .f{font-size:12px}
 
-  /* ===== adaptive lens pills (device zoom profile) =====
+  /* ===== adaptive lens pills (device zoom profile), a step larger =====
      Pill count varies by device profile (2-6). JS sets --pill-n on
-     #lensPills; in the landscape rail each pill shrinks with the count
-     so the column always fits its row without overlap (5 pills keep
-     roughly the old 13.5cqh size). DOM order stays ascending and the
-     rail is column-reverse, so bottom-to-top stays low-to-high. */
+     #lensPills. Portrait: 52px pills (was 46px) with 15.5px type,
+     shrinking by count so 6 still fit one row on a narrow phone
+     (100vw minus the shutter-area padding and gaps, per pill).
+     Landscape rail: ~32px pills at 5 (was 27px), 27px at 6, capped
+     by 162px/count so the whole column (pills + 3px gaps, <=177px)
+     stays inside its grid row and never reaches the shutter column
+     beside it or the zoom readout below; the 68cqh/count term still
+     shrinks them on a short stage, and the 36px rail column holds
+     the widest pill. Type scales with the pill (2.5-style labels
+     still fit). DOM order stays ascending and the rail is
+     column-reverse, so bottom-to-top stays low-to-high. */
+  .lens-pills{gap:7px}
+  .lens-pills button{
+    width:min(52px,calc((100vw - 64px) / var(--pill-n,5)));
+    height:min(52px,calc((100vw - 64px) / var(--pill-n,5)));
+    min-width:0;min-height:0;font-size:15.5px}
   #camView.is-landscape .lens-pills button{
-    width:min(27px,calc(68cqh / var(--pill-n,5)));
-    height:min(27px,calc(68cqh / var(--pill-n,5)))}
-  /* 2.5x-style labels need a touch smaller type in the rail */
-  #camView.is-landscape .lens-pills button{font-size:12px}
+    width:min(33px,calc(162px / var(--pill-n,5)),calc(68cqh / var(--pill-n,5)));
+    height:min(33px,calc(162px / var(--pill-n,5)),calc(68cqh / var(--pill-n,5)));
+    font-size:max(12.5px,calc(min(33px,calc(162px / var(--pill-n,5))) * 0.44))}
   #zoomProfileSelect{width:100%}
 </style>
 </head>
@@ -1230,9 +1238,7 @@
     </div>
     <span class="badge two-line" id="camProgress"><span class="bl-num">0/0</span><span class="bl-sub">撮影済み</span></span>
     <button type="button" id="exportBtn">書き出し</button>
-    <button type="button" id="settingsBtn" title="場所名・命名・位置情報などの設定">⚙ 設定</button>
-    <button type="button" id="panelBtn" aria-expanded="false" title="ズーム・レンズ・診断などの調整">調整</button>
-    <button type="button" id="camNextQuickBtn" title="次の未撮影カットへ">次へ →</button>
+    <button type="button" id="settingsBtn" aria-expanded="false" title="場所名・命名・位置情報、ズーム・レンズ・診断などの設定・調整">⚙ 設定</button>
     <button type="button" id="rotateBtn" title="画面が縦のままなら、表示を90度回して横画面にするよ。もう一度押すとOFF">横画面 OFF</button>
     <button type="button" id="fsBtn" title="全画面にして横向きに固定を試みるよ">⛶</button>
   </div>
@@ -1299,53 +1305,12 @@
 
   <div id="sheetBackdrop" class="hidden"></div>
 
-  <!-- adjust sheet -->
-  <section class="sheet" id="adjustSheet" aria-label="調整">
-    <div class="sheet-head"><b>調整</b><button type="button" class="sheet-close" data-close>閉じる</button></div>
-    <div class="sheet-body">
-      <p class="note sheet-status" id="adjustStatus" role="status"></p>
-      <p class="note" id="streamInfo">カメラ未起動</p>
-      <div class="ctl" id="zoomCtl">
-        <label class="cap" for="zoomRange">ズームダイヤル <span id="zoomVal"></span></label>
-        <div class="row" style="flex-wrap:nowrap">
-          <button type="button" id="zoomOutBtn" style="min-width:44px">−</button>
-          <input type="range" id="zoomRange" min="0" max="1000" step="1" value="0">
-          <button type="button" id="zoomInBtn" style="min-width:44px">＋</button>
-        </div>
-        <p class="note" id="zoomNote" style="margin:4px 0 0"></p>
-      </div>
-      <div class="ctl" style="margin-top:10px">
-        <label class="cap" for="lensSelect">レンズ／カメラ</label>
-        <select id="lensSelect" style="width:100%"><option value="">背面カメラ（自動）</option></select>
-        <p class="note" style="margin:6px 0 0">使えるレンズは端末とブラウザ次第だよ。プレビューをピンチでズーム、タップでピント、長押しでAE/AFロック、左右スワイプで前後のカットへ移れるよ。</p>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <button type="button" id="retryCamBtn" class="grow">カメラを起動／再試行</button>
-        <button type="button" id="bgPickBtn" class="grow">カメラなし確認（実写を選ぶ）</button>
-        <button type="button" id="stopCamBtn" class="grow">カメラを止める</button>
-        <input type="file" id="bgInput" accept="image/*" class="visually-hidden" aria-hidden="true" tabindex="-1">
-      </div>
-      <p class="note" id="bgNote" style="margin:8px 0 0"></p>
-      <p class="next-name" id="nextNameText"></p>
-      <button type="button" id="deleteRefBtn" class="warn" style="width:100%">このカットを一覧から外す</button>
-      <div id="camShotsWrap" class="hidden">
-        <label class="cap" style="margin-top:14px">このカットの実写（タップで確認・代表選び）</label>
-        <div class="shots-strip" id="camShots"></div>
-      </div>
-      <details class="ctl" id="diagBox" style="margin-top:14px">
-        <summary>カメラ診断（iPhone実機確認用）</summary>
-        <p class="note" id="diagText">カメラ未起動</p>
-        <button type="button" id="copyDiagBtn" style="width:100%">診断情報をコピー</button>
-        <p class="note" style="margin:8px 0 0">Webカメラではナイトモード・Deep Fusion・48MP撮影や、Camera Control／音量ボタンでの撮影は使えないよ。解像度は映像フレームの大きさだよ。</p>
-      </details>
-    </div>
-  </section>
-
   <!-- settings sheet -->
   <section class="sheet" id="settingsSheet" aria-label="設定">
     <div class="sheet-head"><b>設定</b><button type="button" class="sheet-close" data-close>閉じる</button></div>
     <div class="settings-tabs" role="tablist" aria-label="設定の分類">
       <button type="button" role="tab" data-settings-tab="basic" aria-selected="true">基本</button>
+      <button type="button" role="tab" data-settings-tab="adjust" aria-selected="false">調整</button>
       <button type="button" role="tab" data-settings-tab="import" aria-selected="false">読み込み</button>
       <button type="button" role="tab" data-settings-tab="mega" aria-selected="false">MEGA同期</button>
       <button type="button" role="tab" data-settings-tab="other" aria-selected="false">その他</button>
@@ -1400,6 +1365,43 @@
       </select>
       <p class="note" id="zoomProfileNote" style="margin:8px 0 0">カメラ起動後に、端末のズーム範囲から倍率ボタンを自動で合わせるよ。機種そのものはWebから正確に読めないので、合わないときはここで機種を選んでね。</p>
       <div style="height:14px"></div>
+      </div>
+      <div class="settings-tab-panel" data-settings-panel="adjust" hidden>
+      <label class="cap">調整（ズーム・レンズ・診断）</label>
+      <p class="note" id="streamInfo">カメラ未起動</p>
+      <div class="ctl" id="zoomCtl">
+        <label class="cap" for="zoomRange">ズームダイヤル <span id="zoomVal"></span></label>
+        <div class="row" style="flex-wrap:nowrap">
+          <button type="button" id="zoomOutBtn" style="min-width:44px">−</button>
+          <input type="range" id="zoomRange" min="0" max="1000" step="1" value="0">
+          <button type="button" id="zoomInBtn" style="min-width:44px">＋</button>
+        </div>
+        <p class="note" id="zoomNote" style="margin:4px 0 0"></p>
+      </div>
+      <div class="ctl" style="margin-top:10px">
+        <label class="cap" for="lensSelect">レンズ／カメラ</label>
+        <select id="lensSelect" style="width:100%"><option value="">背面カメラ（自動）</option></select>
+        <p class="note" style="margin:6px 0 0">使えるレンズは端末とブラウザ次第だよ。プレビューをピンチでズーム、タップでピント、長押しでAE/AFロック、上下スワイプ（上へ＝次のカット、下へ＝前のカット）で前後のカットへ移れるよ。</p>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" id="retryCamBtn" class="grow">カメラを起動／再試行</button>
+        <button type="button" id="bgPickBtn" class="grow">カメラなし確認（実写を選ぶ）</button>
+        <button type="button" id="stopCamBtn" class="grow">カメラを止める</button>
+        <input type="file" id="bgInput" accept="image/*" class="visually-hidden" aria-hidden="true" tabindex="-1">
+      </div>
+      <p class="note" id="bgNote" style="margin:8px 0 0"></p>
+      <p class="next-name" id="nextNameText"></p>
+      <button type="button" id="deleteRefBtn" class="warn" style="width:100%">このカットを一覧から外す</button>
+      <div id="camShotsWrap" class="hidden">
+        <label class="cap" style="margin-top:14px">このカットの実写（タップで確認・代表選び）</label>
+        <div class="shots-strip" id="camShots"></div>
+      </div>
+      <details class="ctl" id="diagBox" style="margin-top:14px">
+        <summary>カメラ診断（iPhone実機確認用）</summary>
+        <p class="note" id="diagText">カメラ未起動</p>
+        <button type="button" id="copyDiagBtn" style="width:100%">診断情報をコピー</button>
+        <p class="note" style="margin:8px 0 0">Webカメラではナイトモード・Deep Fusion・48MP撮影や、Camera Control／音量ボタンでの撮影は使えないよ。解像度は映像フレームの大きさだよ。</p>
+      </details>
       </div>
       <div class="settings-tab-panel" data-settings-panel="import" hidden>
       <label class="cap">読み込み（その他の方法・案内）</label>
@@ -1480,7 +1482,7 @@
       ただし<b>撮った写真はこの画面には戻らず、カメラロール（写真）に入る</b>よ。<b>重ね表示とレンズ・ズーム設定も引き継げない</b>よ（iOSの仕様）。画角はカメラアプリ側で合わせてね。</p>
       <div style="height:10px"></div>
       <a id="shortcutTestLink" class="sheet-big shortcut-test" target="_blank" rel="noopener" href="shortcuts://run-shortcut?name=%E3%82%AB%E3%83%A1%E3%82%92%E9%96%8B%E3%81%8F">ショートカットをテスト実行</a>
-      <p class="note" style="margin:0">シャッター横のボタンが反応しないときは、このテスト実行も押してみてね。どちらも開かない場合は、この画面を開いているアプリ（Muse）側でショートカットへのリンクが止められている可能性が高いよ。その場合はこの画面側の作りでは直せなくて、Safariやホーム画面から開いたときには開けるはずだよ。そのときは「調整」→「カメラ診断」をコピーして送ってね。</p>
+      <p class="note" style="margin:0">シャッター横のボタンが反応しないときは、このテスト実行も押してみてね。どちらも開かない場合は、この画面を開いているアプリ（Muse）側でショートカットへのリンクが止められている可能性が高いよ。その場合はこの画面側の作りでは直せなくて、Safariやホーム画面から開いたときには開けるはずだよ。そのときは設定の「調整」タブ→「カメラ診断」をコピーして送ってね。</p>
       <div style="height:14px"></div>
       <label class="cap">この画面で純正撮影（写真が戻る）</label>
       <button type="button" id="nativeSheetBtn" style="width:100%">この画面で純正撮影（写真が戻る）</button>
@@ -1659,8 +1661,8 @@ if(settings.rotateBrowser!==0&&settings.rotateBrowser!==1)
    "name" (ファイル名順, natural). Anything else falls back to episode. */
 if(["episode","import","name"].indexOf(settings.sortMode)<0)
   settings.sortMode="episode";
-/* settings sheet tab: basic / import / mega / other */
-if(["basic","import","mega","other"].indexOf(settings.settingsTab)<0)
+/* settings sheet tab: basic / adjust / import / mega / other */
+if(["basic","adjust","import","mega","other"].indexOf(settings.settingsTab)<0)
   settings.settingsTab="basic";
 /* lens preset profile: "auto" (from the reported zoom range) or a
    manually picked iPhone model group (see ZOOM_PROFILES) */
@@ -1814,30 +1816,30 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){
 var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 
-/* ---------- sheets (adjust / settings / export) ---------- */
+/* ---------- sheets (settings incl. 調整 tab / MEGA / export) ---------- */
 function openSheet(id){
   document.querySelectorAll(".sheet").forEach(function(s){
     s.classList.toggle("open",s.id===id);
   });
   $("sheetBackdrop").classList.remove("hidden");
-  $("panelBtn").setAttribute("aria-expanded",id==="adjustSheet"?"true":"false");
+  $("settingsBtn").setAttribute("aria-expanded",id==="settingsSheet"?"true":"false");
   if(id==="exportSheet") renderExportList();
 }
 function closeSheets(){
   document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("open")});
   $("sheetBackdrop").classList.add("hidden");
-  $("panelBtn").setAttribute("aria-expanded","false");
+  $("settingsBtn").setAttribute("aria-expanded","false");
 }
 document.querySelectorAll("[data-close]").forEach(function(b){
   b.addEventListener("click",closeSheets);
 });
 $("sheetBackdrop").addEventListener("click",closeSheets);
 $("exportBtn").addEventListener("click",function(){openSheet("exportSheet")});
-/* settings tabs （基本／読み込み／MEGA同期／その他）: only the chosen
+/* settings tabs （基本／調整／読み込み／MEGA同期／その他）: only the chosen
    panel shows, the sheet body scrolls internally if it overflows,
    and the choice persists with the other settings. */
 function showSettingsTab(tab){
-  if(["basic","import","mega","other"].indexOf(tab)<0) tab="basic";
+  if(["basic","adjust","import","mega","other"].indexOf(tab)<0) tab="basic";
   settings.settingsTab=tab;
   document.querySelectorAll("[data-settings-tab]").forEach(function(b){
     var on=b.getAttribute("data-settings-tab")===tab;
@@ -4223,15 +4225,10 @@ $("rotateBtn").addEventListener("click",function(){
   else
     toast("端末を横に倒してね。もう一度押すとOFFだよ");
 });
-$("panelBtn").addEventListener("click",function(){
-  if($("adjustSheet").classList.contains("open")) closeSheets();
-  else openSheet("adjustSheet");
-});
 function goNextUnshot(){
   var r=nextUnshot(currentId);
   if(r) gotoRef(r); else toast("未撮影のカットはもうないよ");
 }
-$("camNextQuickBtn").addEventListener("click",goNextUnshot);
 $("fsBtn").addEventListener("click",function(){
   if(document.fullscreenElement){
     try{ if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
@@ -4867,12 +4864,12 @@ $("exposureRange").addEventListener("input",function(e){
     .catch(function(){});
 });
 
-/* pinch + tap + long-press + left/right swipe on the preview.
-   Swipe left = next cut, swipe right = previous cut, in the current
+/* pinch + tap + long-press + up/down swipe on the preview.
+   Swipe up = next cut, swipe down = previous cut, in the current
    sort order and stopping at both ends (same as the ←/→ buttons, no
    wrap). It is single-touch only: a second finger cancels it into a
    pinch, a fired long-press cancels it, and the movement must be
-   clearly horizontal in the orientation the user sees. */
+   clearly vertical in the orientation the user sees. */
 var pointers={}, pointerCount=0, pinchStart=null, tapStart=null, longPressTimer=null;
 var swipeStart=null;
 function swipeRef(dir){
@@ -4952,12 +4949,13 @@ function endPointer(e){
   if(e.type==="pointerup"&&swipeStart&&swipeStart.id===e.pointerId&&pointerCount===1){
     var dcx=e.clientX-swipeStart.cx, dcy=e.clientY-swipeStart.cy;
     /* delta in the orientation the user sees: in manual-rotate mode
-       the UI is turned +90deg, so the seen-horizontal axis is the
-       client's vertical axis (same un-rotation as framePoint) */
+       the UI is turned +90deg, so the seen-vertical axis is the
+       client's horizontal axis (same un-rotation as framePoint).
+       dv<0 is a swipe up (next cut), dv>0 a swipe down (previous). */
     var du=effectiveRotate()===1?dcy:dcx;
     var dv=effectiveRotate()===1?-dcx:dcy;
-    if(Math.abs(du)>48&&Math.abs(du)>Math.abs(dv)*1.5)
-      swiped=swipeRef(du<0?1:-1);
+    if(Math.abs(dv)>48&&Math.abs(dv)>Math.abs(du)*1.5)
+      swiped=swipeRef(dv<0?1:-1);
   }
   delete pointers[e.pointerId];
   pointerCount=Object.keys(pointers).length;
@@ -5410,7 +5408,7 @@ function capture(){
     updateCamTexts(); renderCamShots(); updateLastShot(); updateDiagnostics(); renderList();
     openReview(r?r.id:null,shot.id,true);
     maybeSaveToCameraRoll([shot]);
-  },type,0.95);
+  },type,type==="image/jpeg"?1.0:0.95);
 }
 $("shutterBtn").addEventListener("click",function(){capture()});
 /* ---------- native (stock) camera capture sheet ----------
@@ -5517,7 +5515,7 @@ function encodeRegion(source,x,y,w,h,type){
   canvas.width=w; canvas.height=h;
   canvas.getContext("2d").drawImage(source,x,y,w,h,0,0,w,h);
   return new Promise(function(resolve){
-    canvas.toBlob(function(blob){ resolve(blob||null); },type,0.95);
+    canvas.toBlob(function(blob){ resolve(blob||null); },type,type==="image/jpeg"?1.0:0.95);
   });
 }
 function addNativePhoto(file){
