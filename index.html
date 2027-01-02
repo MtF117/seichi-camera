@@ -1223,6 +1223,33 @@
     height:min(33px,calc(162px / var(--pill-n,5)),calc(68cqh / var(--pill-n,5)));
     font-size:max(12.5px,calc(min(33px,calc(162px / var(--pill-n,5))) * 0.44))}
   #zoomProfileSelect{width:100%}
+
+  /* ===== per-cut memo / Google Maps URL (right of the title) =====
+     The title block becomes a row: truncating text on the left,
+     two compact buttons on the right, so the landscape top bar
+     never wraps or pushes the other controls out. A dot + accent
+     border marks a cut that already has a memo / map URL. */
+  .cam-top .t{display:flex;align-items:center;gap:6px}
+  .cam-top .t-text{flex:0 1 auto;min-width:0}
+  .cam-top .title-tool{flex:0 0 auto;position:relative;
+    min-height:38px;padding:5px 9px;font-size:12.5px;border-radius:10px;
+    white-space:nowrap}
+  .cam-top .title-tool .dot{position:absolute;top:3px;right:3px;
+    width:7px;height:7px;border-radius:50%;background:var(--accent2)}
+  .cam-top .title-tool.has{border-color:var(--accent);color:var(--accent);
+    background:#12242c}
+  #camView.is-landscape .cam-top .title-tool{min-height:34px;
+    padding:4px 7px;font-size:12px}
+  #memoSheet textarea{width:100%;min-height:96px;resize:vertical;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;font:inherit;color:inherit;line-height:1.6}
+  #memoSheet input[type=text]{width:100%}
+  #memoSheet .memo-actions{display:flex;gap:8px;margin-top:12px}
+  #memoSheet .memo-actions button{min-height:48px}
+  #memoSheet .memo-actions .grow{flex:1 1 auto}
+  #memoError{color:#fda4af;font-weight:700}
+  #memoError:empty{display:none}
+  #camView.is-landscape #memoSheet{width:min(48%,560px)}
 </style>
 </head>
 <body>
@@ -1233,14 +1260,17 @@
     <button type="button" class="import-direct" id="megaOpenBtn" title="MEGAの共有リンクを貼って、フォルダを選んで読み込む">MEGAリンク</button>
     <span class="badge two-line hidden" id="megaBgBadge" role="status" aria-live="polite"></span>
     <div class="t">
-      <div class="l" id="camLabel">カメラのみ</div>
-      <div class="f" id="camFname">「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ</div>
+      <div class="t-text">
+        <div class="l" id="camLabel">カメラのみ</div>
+        <div class="f" id="camFname">「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ</div>
+      </div>
+      <button type="button" class="title-tool" id="memoBtn" disabled title="このカットのメモとGoogleマップURLを編集">メモ<span class="dot hidden" aria-hidden="true"></span></button>
+      <button type="button" class="title-tool" id="mapBtn" disabled title="このカットのGoogleマップを開く（未設定ならURL入力）">地図<span class="dot hidden" aria-hidden="true"></span></button>
     </div>
     <span class="badge two-line" id="camProgress"><span class="bl-num">0/0</span><span class="bl-sub">撮影済み</span></span>
     <button type="button" id="exportBtn">書き出し</button>
     <button type="button" id="settingsBtn" aria-expanded="false" title="場所名・命名・位置情報、ズーム・レンズ・診断などの設定・調整">⚙ 設定</button>
     <button type="button" id="rotateBtn" title="画面が縦のままなら、表示を90度回して横画面にするよ。もう一度押すとOFF">横画面 OFF</button>
-    <button type="button" id="fsBtn" title="全画面にして横向きに固定を試みるよ">⛶</button>
   </div>
 
   <div class="cam-main">
@@ -1438,10 +1468,10 @@
       <button type="button" class="warn sheet-big" id="clearCacheBtn">キャッシュを消す</button>
       </div>
       <div class="settings-tab-panel" data-settings-panel="mega" hidden>
-      <label class="cap">MEGAクラウド同期（完了／未完了）</label>
+      <label class="cap">MEGAクラウド同期（完了／未完了・メモ・地図URL）</label>
       <p class="note" id="megaSyncStatus" role="status">未ログイン</p>
       <p class="note" id="megaFolderSaveStatus" role="status">フォルダ内保存：未ログイン（ログインすると、読み込んだ各フォルダの中にそれぞれ seichi-camera-status.json を保存するよ）</p>
-      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了の記録だけ（読み込んだ各フォルダの中の seichi-camera-status.json（そのフォルダのカット分だけ）と、予備の「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。フォルダが見つからない・書き込めないときは、その分は予備の同期フォルダだけに保存するよ。共有リンクの読み込みはログインなしのまま使えるよ。</p>
+      <p class="note warnbox" style="margin:8px 0 12px">ログインするとアカウント全体にアクセスできる状態になります。パスワードは保存しません。同期するのは完了／未完了・メモ・GoogleマップURLの記録だけ（読み込んだ各フォルダの中の seichi-camera-status.json（そのフォルダのカット分だけ）と、予備の「聖地カメラ同期」フォルダの seichi-camera-sync.json）で、画像はアップロードしません。フォルダが見つからない・書き込めないときは、その分は予備の同期フォルダだけに保存するよ。共有リンクの読み込みはログインなしのまま使えるよ。</p>
       <div id="megaSyncLoggedOut">
         <label class="cap" for="megaSyncEmail">MEGAのメールアドレス</label>
         <input type="email" id="megaSyncEmail" placeholder="you@example.com" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
@@ -1499,7 +1529,7 @@
       <button type="button" class="warn sheet-big" id="clearSavedBtn">保存データを消す</button>
       <p class="note" id="doneStateNote" style="margin:10px 0 8px">完了状態の保存：確認中…</p>
       <button type="button" class="warn sheet-big" id="clearDoneBtn">完了状態を消す</button>
-      <p class="note warnbox" style="margin-top:14px">カットと実写の保存はこの端末の中だけだよ（MEGA同期がオンのときだけ、完了／未完了の記録がMEGAクラウドにも保存されるよ）。大事な写真は「書き出し」からZIPや共有でも保存してね。
+      <p class="note warnbox" style="margin-top:14px">カットと実写の保存はこの端末の中だけだよ（MEGA同期がオンのときだけ、完了／未完了・メモ・GoogleマップURLの記録がMEGAクラウドにも保存されるよ）。大事な写真は「書き出し」からZIPや共有でも保存してね。
       画像はどこにもアップロードしないよ。
       Webカメラで使える解像度やレンズ（超広角・望遠）はiOSとブラウザ次第なので、実機のiPhoneで一度確認してほしい。</p>
       </div>
@@ -1543,6 +1573,32 @@
           <button type="button" class="warn hidden" id="megaTreeCancelBtn">中止</button>
           <button type="button" class="primary" id="megaImportBtn" disabled>フォルダを選んでね</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- per-cut memo / Google Maps URL editor -->
+  <section class="sheet" id="memoSheet" aria-label="メモ・地図URL">
+    <div class="sheet-head"><b>メモ・地図URL</b><button type="button" class="sheet-close" data-close>閉じる</button></div>
+    <div class="sheet-body">
+      <p class="note" id="memoCutName" style="margin:0 0 10px"></p>
+      <label class="cap" for="memoText">メモ（このカット用）</label>
+      <textarea id="memoText" rows="4" maxlength="5000" placeholder="例：階段の右側から、夕方だと影が入る" autocomplete="off"></textarea>
+      <div style="height:12px"></div>
+      <label class="cap" for="mapUrlInput">GoogleマップURL（このカットの場所）</label>
+      <div class="mega-link-field">
+        <div class="mega-link-input-wrap">
+          <input type="text" id="mapUrlInput" placeholder="https://maps.app.goo.gl/… / https://www.google.com/maps/…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" aria-label="GoogleマップURL">
+        </div>
+        <button type="button" id="mapUrlPasteBtn" title="クリップボードのURLを貼り付ける">ペースト</button>
+      </div>
+      <p class="note" style="margin:8px 0 0">Googleマップで場所を開いて「共有」→リンクをコピーして貼ってね。座標や検索クエリ入りのURLもそのまま使えるよ。保存後はタイトル右の「地図」ボタンで開けるよ。</p>
+      <p class="note" id="memoSaveNote" style="margin:8px 0 0"></p>
+      <p class="note" id="memoError" role="alert" style="margin:8px 0 0"></p>
+      <div class="memo-actions">
+        <button type="button" class="warn" id="memoClearBtn">消す</button>
+        <button type="button" id="memoCancelBtn">キャンセル</button>
+        <button type="button" class="primary grow" id="memoSaveBtn">保存</button>
       </div>
     </div>
   </section>
@@ -2211,9 +2267,11 @@ function pushRef(blob,name,place,presetSeq,title,identity){
      folder is imported again */
   var keys=doneKeysFor(name,place||"",identity.size||blob.size||0,
     identity.megaId||"");
+  var memoState=cutMemoStateForKeys(keys);
   var ref={id:uid++,seq:(presetSeq!=null?presetSeq:nextImportSeq++),file:blob,url:URL.createObjectURL(blob),name:name,place:place||"",
     title:fileTitle(name,title),parsed:parseName(name),shots:[],
     done:doneStateHas(keys),doneKeys:keys,megaId:identity.megaId||"",
+    memo:memoState.memo,mapUrl:memoState.mapUrl,
     sourceFolderKey:identity.sourceFolderKey||"",
     edgeUrl:null,
     thumbUrl:null,thumbQueued:false,thumbFailed:false};
@@ -3969,7 +4027,7 @@ function updateVideoRotation(){
   $("camView").classList.toggle("video-rot",videoCounterRotate());
 }
 
-/* ---------- landscape layout / manual rotate / fullscreen ---------- */
+/* ---------- landscape layout / manual rotate ---------- */
 /* The host app may keep the page portrait even when the phone is sideways.
    Manual rotate (rotateSetting(): 0=off, 1=on; separate defaults for the
    host and for standalone PWA launches) turns the whole camera UI
@@ -3989,7 +4047,7 @@ function updateVideoRotation(){
    counts — no dead band is subtracted from a full-screen page. In
    manual-rotate mode the UI's right edge lies along that physical
    bottom, so this much of the container height is not usable stage
-   width — the rotate/fullscreen buttons used to end under the bar. */
+   width — the rotate button used to end under the bar. */
 function bottomClearance(){
   var v=0, host=launchMode()==="host";
   try{
@@ -4196,9 +4254,6 @@ if(window.visualViewport){
   window.visualViewport.addEventListener("resize",syncLayout);
   window.visualViewport.addEventListener("scroll",syncLayout);
 }
-document.addEventListener("fullscreenchange",function(){
-  syncLayout(); setTimeout(syncLayout,60);
-});
 /* entering/leaving standalone display mode re-picks the rotate default */
 try{
   var dmq=window.matchMedia("(display-mode: standalone)");
@@ -4229,41 +4284,6 @@ function goNextUnshot(){
   var r=nextUnshot(currentId);
   if(r) gotoRef(r); else toast("未撮影のカットはもうないよ");
 }
-$("fsBtn").addEventListener("click",function(){
-  if(document.fullscreenElement){
-    try{ if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
-    document.exitFullscreen();
-    return;
-  }
-  function fallbackToRotate(){
-    if(!viewportIsLandscape()&&rotateSetting()===0){
-      setRotateSetting(1); saveSettings(); syncLayout();
-      toast("全画面で横向きに固定できなかったので、横画面表示に切り替えたよ。端末を横に倒してね");
-    }else if(document.fullscreenElement){
-      toast("全画面にしたよ（横向き固定はこの環境では使えないよ）");
-    }else{
-      toast("この環境では全画面にできないよ。「横画面」ボタンを使ってね");
-    }
-  }
-  var target=$("camView");
-  var req=target.requestFullscreen||target.webkitRequestFullscreen;
-  if(!req){ fallbackToRotate(); return; }
-  var p;
-  try{ p=req.call(target,{navigationUI:"hide"}); }
-  catch(e){
-    try{ p=req.call(target); }catch(e2){ fallbackToRotate(); return; }
-  }
-  Promise.resolve(p).then(function(){
-    syncLayout();
-    if(screen.orientation&&screen.orientation.lock){
-      return screen.orientation.lock("landscape").then(function(){
-        toast("全画面・横向きに固定したよ");
-      }).catch(function(){ fallbackToRotate(); });
-    }
-    fallbackToRotate();
-  }).catch(function(){ fallbackToRotate(); });
-});
-
 function camLog(line){
   var d=new Date();
   function p2(n){return (n<10?"0":"")+n}
@@ -5124,8 +5144,7 @@ function buildDiagnostics(){
     " browser="+(settings.rotateBrowser===null?"未設定(初期OFF)":
       settings.rotateBrowser===1?"ON":"OFF")+")"+
     " screen.orientation="+((screen.orientation&&screen.orientation.type)||"?")+
-    " angle="+((screen.orientation&&screen.orientation.angle)!==undefined?screen.orientation.angle:"?")+
-    " 全画面="+(document.fullscreenElement?"ON":"OFF"));
+    " angle="+((screen.orientation&&screen.orientation.angle)!==undefined?screen.orientation.angle:"?"));
   lines.push("映像回転: videoSize="+vvEl.videoWidth+"x"+vvEl.videoHeight+
     " viewport="+(viewportIsLandscape()?"横":"縦")+
     " 手動回転="+(effectiveRotate()===1?"ON(+90°)":"OFF")+
@@ -5266,6 +5285,7 @@ function updateCamTexts(){
     $("camLabel").title="";
     $("camFname").textContent=cameraOnly?"「ファイル」「MEGAリンク」からカットを選ぶと重ねて撮れるよ":"MEGAの場所フォルダから選んでね";
     $("doneBtn").textContent="完了"; $("doneBtn").classList.remove("on"); $("doneBtn").disabled=true;
+    updateTitleToolBtns(null);
     $("deleteRefBtn").disabled=true;
     $("nextNameText").textContent="";
     $("prevBtn").disabled=true; $("nextBtn").disabled=true;
@@ -5284,6 +5304,9 @@ function updateCamTexts(){
     (cutTime?(parentFolder?" ":"")+
       '<span class="cut-time">'+esc(cutTime)+"</span>":"");
   $("camFname").title=parentFolder+(cutTime?" "+cutTime:"");
+  var memoState=cutMemoState(r);
+  if(memoState.found){ r.memo=memoState.memo; r.mapUrl=memoState.mapUrl; }
+  updateTitleToolBtns(r);
   $("doneBtn").textContent=isDone(r)?"完了済":"完了";
   $("doneBtn").title=isDone(r)?"完了済み（押すと取消）":"このカットを完了にする";
   $("doneBtn").classList.toggle("on",isDone(r));
@@ -5297,6 +5320,121 @@ function gotoRef(r){
   if(!r){ toast("これ以上カットがないよ"); return; }
   currentId=r.id; updateCamTexts(); renderCamShots(); updateLastShot(); applyOverlay(); renderList();
 }
+
+/* ---------- per-cut memo / Google Maps URL ---------- */
+function updateTitleToolBtns(r){
+  var memoBtn=$("memoBtn"), mapBtn=$("mapBtn");
+  if(!memoBtn||!mapBtn) return;
+  var hasMemo=!!(r&&r.memo), hasMap=!!(r&&r.mapUrl);
+  memoBtn.disabled=!r; mapBtn.disabled=!r;
+  memoBtn.classList.toggle("has",hasMemo);
+  mapBtn.classList.toggle("has",hasMap);
+  memoBtn.querySelector(".dot").classList.toggle("hidden",!hasMemo);
+  mapBtn.querySelector(".dot").classList.toggle("hidden",!hasMap);
+  memoBtn.title=hasMemo?"メモあり："+r.memo:"このカットのメモとGoogleマップURLを編集";
+  mapBtn.title=hasMap?"Googleマップを開く："+r.mapUrl
+    :"GoogleマップURLを入力（保存後はここで開けるよ）";
+}
+var memoEditRefId=null, memoClearArmed=false, memoClearTimer=null;
+function memoSaveNoteText(r){
+  if(r&&r.sourceFolderKey){
+    if(!megaSyncStorage)
+      return "保存先：この端末。MEGAにログインすると、読み込み元フォルダの "+
+        MEGA_STATUS_FILE+" にも保存するよ（フォルダ内保存：未ログイン）。";
+    var state=megaFolderSaveStates[r.sourceFolderKey];
+    if(state&&!state.ok)
+      return "保存先：この端末と予備の「"+MEGA_SYNC_FOLDER+
+        "」フォルダ。読み込み元フォルダ内保存は不可（"+
+        (state.reason||"書き込めなかったよ")+"）。";
+    return "保存先：この端末と、読み込み元フォルダの "+
+      MEGA_STATUS_FILE+"（書き込めないときは予備の「"+
+      MEGA_SYNC_FOLDER+"」フォルダへ）。";
+  }
+  return "保存先：この端末。MEGAフォルダから読み込んだカットは、"+
+    "ログイン中なら読み込み元フォルダの中（"+MEGA_STATUS_FILE+
+    "）にも保存するよ。ファイル／ZIP読み込みでは元のフォルダへは書けないよ。";
+}
+function openMemoEditor(focusMap){
+  var r=currentRef(); if(!r) return;
+  memoEditRefId=r.id;
+  memoClearArmed=false;
+  $("memoClearBtn").textContent="消す";
+  var memoState=cutMemoState(r);
+  if(memoState.found){ r.memo=memoState.memo; r.mapUrl=memoState.mapUrl; }
+  $("memoCutName").textContent=
+    (r.place?r.place+" ／ ":"")+(r.parsed?r.parsed.label+" ／ ":"")+r.name;
+  $("memoText").value=r.memo||"";
+  $("mapUrlInput").value=r.mapUrl||"";
+  $("memoError").textContent="";
+  $("memoSaveNote").textContent=memoSaveNoteText(r);
+  openSheet("memoSheet");
+  var target=focusMap?$("mapUrlInput"):$("memoText");
+  try{ target.focus(); }catch(e){}
+}
+function saveMemoEditor(){
+  var r=refById(memoEditRefId)||currentRef(); if(!r) return;
+  var memo=$("memoText").value.replace(/\s+$/,"");
+  var norm=normalizeGoogleMapsUrl($("mapUrlInput").value);
+  if(!norm.ok){
+    $("memoError").textContent=
+      "GoogleマップのURLじゃないみたいだよ。Googleマップの共有リンク"+
+      "（maps.app.goo.gl / goo.gl/maps / google.com/maps）を貼ってね。";
+    try{ $("mapUrlInput").focus(); }catch(e){}
+    return;
+  }
+  persistCutMemo(r,memo,norm.url);
+  closeSheets();
+  updateCamTexts();
+  toast(r.sourceFolderKey&&megaSyncStorage
+    ?"メモ・地図URLを保存したよ（読み込み元フォルダへも保存中）"
+    :"メモ・地図URLをこの端末に保存したよ");
+}
+$("memoBtn").addEventListener("click",function(){ openMemoEditor(false); });
+$("mapBtn").addEventListener("click",function(){
+  var r=currentRef(); if(!r) return;
+  var norm=normalizeGoogleMapsUrl(r.mapUrl||"");
+  if(norm.ok&&norm.url){
+    var a=document.createElement("a");
+    a.href=norm.url; a.target="_blank"; a.rel="noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  }else{
+    openMemoEditor(true);
+  }
+});
+$("memoSaveBtn").addEventListener("click",saveMemoEditor);
+$("memoCancelBtn").addEventListener("click",closeSheets);
+$("mapUrlInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter") saveMemoEditor();
+});
+$("mapUrlPasteBtn").addEventListener("click",function(){
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(text){
+      if(text) $("mapUrlInput").value=text.trim();
+      $("memoError").textContent=text?"":"クリップボードが空だったよ";
+    }).catch(function(){
+      $("memoError").textContent=
+        "ペーストできなかったよ。入力欄を長押しして貼り付けてね";
+    });
+  }else{
+    $("memoError").textContent=
+      "ペーストできない環境だよ。入力欄を長押しして貼り付けてね";
+  }
+});
+$("memoClearBtn").addEventListener("click",function(){
+  var btn=$("memoClearBtn");
+  if(!memoClearArmed){
+    memoClearArmed=true;
+    btn.textContent="本当に消す？";
+    memoClearTimer=setTimeout(function(){
+      memoClearArmed=false; btn.textContent="消す";
+    },4000);
+    return;
+  }
+  clearTimeout(memoClearTimer);
+  memoClearArmed=false; btn.textContent="消す";
+  $("memoText").value=""; $("mapUrlInput").value="";
+  saveMemoEditor();
+});
 /* The list is never scrolled programmatically on selection (tap,
    swipe, 次へ, sort, restore): only the user's finger moves it.
    renderList preserves scrollLeft/scrollTop exactly across re-renders,
@@ -5761,7 +5899,7 @@ function formatDateTime(d){
 }
 function csvCell(v){
   v=String(v==null?"":v);
-  return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
 }
 function placeName(){
   return sanitizePlace(settings.place)||"場所未設定";
@@ -5782,19 +5920,22 @@ function distinctEffectivePlaces(list){
   return out;
 }
 function buildManifest(names){
-  var rows=[["場所","アニメファイル名","表示ラベル","実写ファイル名","撮影日時","解像度","ズーム","レンズ","命名モード","緯度","経度"]];
+  var rows=[["場所","アニメファイル名","表示ラベル","実写ファイル名","撮影日時","解像度","ズーム","レンズ","命名モード","緯度","経度","メモ","GoogleマップURL"]];
   unassignedShots.forEach(function(s){
     rows.push([placeName(),"","未割当",names[s.id],
       formatDateTime(s.at),s.w+"x"+s.h,s.zoom||"",s.lens||"",
       settings.naming==="same"?"同名":"_real",
-      s.gps?s.gps.lat.toFixed(6):"",s.gps?s.gps.lon.toFixed(6):""]);
+      s.gps?s.gps.lat.toFixed(6):"",s.gps?s.gps.lon.toFixed(6):"","",""]);
   });
   refs.forEach(function(r){
     r.shots.forEach(function(s){
+      var memoState=cutMemoState(r);
       rows.push([effectivePlace(r),r.name,r.parsed?r.parsed.label:"未完了",names[s.id],
         formatDateTime(s.at),s.w+"x"+s.h,s.zoom||"",s.lens||"",
         settings.naming==="same"?"同名":"_real",
-        s.gps?s.gps.lat.toFixed(6):"",s.gps?s.gps.lon.toFixed(6):""]);
+        s.gps?s.gps.lat.toFixed(6):"",s.gps?s.gps.lon.toFixed(6):"",
+        memoState.found?memoState.memo:(r.memo||""),
+        memoState.found?memoState.mapUrl:(r.mapUrl||"")]);
     });
   });
   return "﻿"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n")+"\r\n";
@@ -6012,8 +6153,13 @@ function sessionSnapshot(){
     lastShot:lastShot,
     refs:refs.map(function(r){
       blobs["r"+r.id]=storableBlob(r.file);
+      var memoState=cutMemoState(r);
       return {id:r.id,seq:r.seq,name:r.name,place:r.place||"",
         title:r.title||"",done:!!r.done,
+        memo:memoState.found?memoState.memo:(r.memo||""),
+        memoAt:memoState.memoAt,
+        mapUrl:memoState.found?memoState.mapUrl:(r.mapUrl||""),
+        mapUrlAt:memoState.mapUrlAt,
         doneKeys:doneKeysForRef(r),megaId:r.megaId||"",
         sourceFolderKey:r.sourceFolderKey||"",
         shots:r.shots.map(function(s){
@@ -6200,6 +6346,10 @@ function restoreSession(){
            also re-applies via applyDoneStateToRefs */
         done:!!m.done||shots.length>0||doneStateHas(keys),
         doneKeys:keys,megaId:m.megaId||"",
+        memo:(cutMemoStateForKeys(keys).found
+          ?cutMemoStateForKeys(keys).memo:(m.memo||"")),
+        mapUrl:(cutMemoStateForKeys(keys).found
+          ?cutMemoStateForKeys(keys).mapUrl:(m.mapUrl||"")),
         sourceFolderKey:m.sourceFolderKey||"",edgeUrl:null,
         thumbUrl:null,thumbQueued:false,thumbFailed:false});
     });
@@ -6316,7 +6466,7 @@ function updateDoneStateNote(){
   }
   if(!doneStateLoaded){ el.textContent="完了状態の保存：確認中…"; return; }
   el.textContent="完了状態の保存：完了"+doneStateCount()+"件。"+
-    "フォルダを変えても、同じカットを読み直せば完了／未完了はそのまま戻るよ。"+
+    "フォルダを変えても、同じカットを読み直せば完了／未完了とメモ・地図URLはそのまま戻るよ。"+
     "キャッシュを消しても完了状態は消えないよ。";
 }
 function doneStateTx(fn){
@@ -6344,6 +6494,27 @@ function doneStateIntersecting(keys){
   });
   return found;
 }
+/* Memo / map URL for a cut, merged field-wise across every alias
+   record (same identity keys as the done state). */
+function cutMemoStateForKeys(keys){
+  var out={memo:"",memoAt:0,mapUrl:"",mapUrlAt:0,found:false};
+  if(!doneStateMap) return out;
+  doneStateIntersecting(keys).forEach(function(rec){
+    out.found=true;
+    if((rec.memoAt||0)>out.memoAt||
+        ((rec.memoAt||0)===out.memoAt&&rec.memo&&!out.memo)){
+      out.memo=rec.memo||""; out.memoAt=rec.memoAt||0;
+    }
+    if((rec.mapUrlAt||0)>out.mapUrlAt||
+        ((rec.mapUrlAt||0)===out.mapUrlAt&&rec.mapUrl&&!out.mapUrl)){
+      out.mapUrl=rec.mapUrl||""; out.mapUrlAt=rec.mapUrlAt||0;
+    }
+  });
+  return out;
+}
+function cutMemoState(r){
+  return cutMemoStateForKeys(doneKeysForRef(r));
+}
 function persistDoneState(r,value){
   var keys=doneKeysForRef(r);
   var allKeys=keys.slice(), existing=null;
@@ -6356,8 +6527,11 @@ function persistDoneState(r,value){
   /* 未完了 is stored as a tombstone (done:false + timestamp), not a
      deletion: MEGA sync merges by updatedAt, so an un-mark here must
      be able to win over an older 完了 from another device. */
+  var memoState=cutMemoStateForKeys(keys);
   var record={id:(existing&&existing.id)||allKeys[0],keys:allKeys,
-    name:r.name,place:r.place||"",done:!!value,at:Date.now()};
+    name:r.name,place:r.place||"",done:!!value,at:Date.now(),
+    memo:memoState.memo,memoAt:memoState.memoAt,
+    mapUrl:memoState.mapUrl,mapUrlAt:memoState.mapUrlAt};
   allKeys.forEach(function(k){
     doneStateMap[k]=record; doneStateLocal[k]=!!value;
   });
@@ -6372,6 +6546,42 @@ function markRefDone(r,value){
   r.done=!!value;
   persistDoneState(r,r.done);
 }
+/* Save a cut's memo / Google Maps URL into the same record store
+   (same identity keys as 完了), then queue the debounced rewrite
+   of only this cut's source-folder status file via
+   megaSyncQueueUpload(r) — the dedicated sync folder is the
+   fallback when that folder cannot be written, and while logged
+   out the local record merges on the next login. Only the field
+   that actually changed gets a new timestamp. */
+function persistCutMemo(r,memo,mapUrl){
+  var keys=doneKeysForRef(r);
+  var allKeys=keys.slice(), existing=null;
+  doneStateIntersecting(keys).forEach(function(rec){
+    if(!existing||(rec.at||0)>(existing.at||0)) existing=rec;
+    rec.keys.forEach(function(x){
+      if(allKeys.indexOf(x)<0) allKeys.push(x);
+    });
+  });
+  var prev=cutMemoStateForKeys(keys);
+  var now=Date.now();
+  var record={id:(existing&&existing.id)||allKeys[0],keys:allKeys,
+    name:r.name,place:r.place||"",
+    done:existing?existing.done!==false:!!r.done,
+    at:existing?(existing.at||0):0,
+    memo:memo,memoAt:memo!==prev.memo?now:prev.memoAt,
+    mapUrl:mapUrl,mapUrlAt:mapUrl!==prev.mapUrl?now:prev.mapUrlAt};
+  allKeys.forEach(function(k){
+    doneStateMap[k]=record;
+    if(!(k in doneStateLocal)) doneStateLocal[k]=record.done;
+  });
+  r.doneKeys=allKeys.slice();
+  r.memo=memo; r.mapUrl=mapUrl;
+  doneStateTx(function(store){
+    allKeys.forEach(function(k){ store.put(record,k); });
+  }).catch(doneStateWriteFailed);
+  megaSyncQueueUpload(r);
+  schedulePersist();
+}
 function applyDoneStateToRefs(){
   var changed=false;
   refs.forEach(function(r){
@@ -6384,6 +6594,11 @@ function applyDoneStateToRefs(){
     });
     var value=newest.done!==false;
     if(r.done!==value){ r.done=value; changed=true; }
+    var memoState=cutMemoStateForKeys(keys);
+    if((r.memo||"")!==memoState.memo){ r.memo=memoState.memo; changed=true; }
+    if((r.mapUrl||"")!==memoState.mapUrl){
+      r.mapUrl=memoState.mapUrl; changed=true;
+    }
   });
   if(changed){ renderList(); updateCamTexts(); }
 }
@@ -6463,7 +6678,8 @@ function loadDoneState(){
          session (done flag or shots) so existing marks survive */
       var seedPuts=[];
       ((session&&session.refs)||[]).forEach(function(m){
-        if(!m.done&&!(m.shots&&m.shots.length)) return;
+        if(!m.done&&!(m.shots&&m.shots.length)&&!m.memo&&!m.mapUrl)
+          return;
         var mKeys=(m.doneKeys&&m.doneKeys.length)?m.doneKeys.slice()
           :doneKeysFor(m.name,m.place||"",0,m.megaId||"");
         if(mKeys.some(function(k){
@@ -6471,7 +6687,9 @@ function loadDoneState(){
         })) return;
         if(doneStateIntersecting(mKeys).length) return;
         var record={id:mKeys[0],keys:mKeys,name:m.name,
-          place:m.place||"",done:true,at:Date.now()};
+          place:m.place||"",done:true,at:Date.now(),
+          memo:m.memo||"",memoAt:m.memoAt||0,
+          mapUrl:m.mapUrl||"",mapUrlAt:m.mapUrlAt||0};
         mKeys.forEach(function(k){
           doneStateMap[k]=record; seedPuts.push(k);
         });
@@ -6533,8 +6751,12 @@ $("clearDoneBtn").addEventListener("click",function(){
     var keys=doneKeysForRef(r);
     keys.forEach(function(k){ doneStateLocal[k]=false; });
     if(!doneStateIntersecting(keys).length){
+      var memoState=cutMemoStateForKeys(keys);
       var rec={id:keys[0],keys:keys.slice(),name:r.name,
-        place:r.place||"",done:false,at:clearNow};
+        place:r.place||"",done:false,at:clearNow,
+        memo:memoState.memo||r.memo||"",memoAt:memoState.memoAt,
+        mapUrl:memoState.mapUrl||r.mapUrl||"",
+        mapUrlAt:memoState.mapUrlAt};
       keys.forEach(function(k){ doneStateMap[k]=rec; });
       clearRecords.push(rec);
     }
@@ -6554,7 +6776,7 @@ $("clearDoneBtn").addEventListener("click",function(){
   schedulePersist();
   updateDoneStateNote();
   renderList(); updateCamTexts();
-  toast("完了状態を消したよ（実写があるカットは実写表示のまま）");
+  toast("完了状態を消したよ（実写表示とメモ・地図URLは残るよ）");
 });
 
 
@@ -6591,14 +6813,64 @@ function megaSyncEntryId(keys,fallback){
     if(keys[i].indexOf("mega:")===0) return keys[i];
   return fallback||keys[0];
 }
-/* local records {id,keys,name,place,done,at} -> sync entries */
+/* Google Maps URL check for the per-cut 地図 button. Accepts the
+   share links Google Maps itself produces (maps.app.goo.gl,
+   goo.gl/maps) and google.* /maps URLs (coordinates / query kept
+   as-is); anything else is rejected so the button can never be
+   pointed at an arbitrary site. A missing scheme is filled in.
+   Returns {ok:true,url} (url "" for empty input) or {ok:false}. */
+function normalizeGoogleMapsUrl(value){
+  var v=String(value==null?"":value).trim();
+  if(!v) return {ok:true,url:""};
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(v)) v="https://"+v;
+  var u;
+  try{ u=new URL(v); }catch(e){ return {ok:false,url:""}; }
+  if(u.protocol!=="https:"&&u.protocol!=="http:")
+    return {ok:false,url:""};
+  var host=u.hostname.toLowerCase(), path=u.pathname||"/";
+  var ok=false;
+  if(host==="maps.app.goo.gl") ok=true;
+  else if(host==="goo.gl"&&/^\/maps(\/|$)/.test(path)) ok=true;
+  else if(/^(www\.|maps\.)?google\.[a-z]{2,}(\.[a-z]{2})?$/.test(host)&&
+      /^\/maps(\/|$)/.test(path)) ok=true;
+  if(!ok) return {ok:false,url:""};
+  u.protocol="https:";
+  return {ok:true,url:u.href};
+}
+/* Field timestamps: done / memo / mapUrl each merge by their own
+   latest edit, so a 完了 toggle on one device never erases a memo
+   written on another (and vice versa). Entries written before
+   memo support have no *UpdatedAt fields: their updatedAt is the
+   done timestamp, and a memo without memoUpdatedAt counts as
+   edited at updatedAt. */
+function megaSyncDoneTs(e){
+  return (typeof e.doneUpdatedAt==="number"&&isFinite(e.doneUpdatedAt))
+    ?e.doneUpdatedAt:(e.updatedAt||0);
+}
+function megaSyncMemoTs(e){
+  if(typeof e.memoUpdatedAt==="number"&&isFinite(e.memoUpdatedAt))
+    return e.memoUpdatedAt;
+  return e.memo?(e.updatedAt||0):0;
+}
+function megaSyncMapTs(e){
+  if(typeof e.mapUrlUpdatedAt==="number"&&isFinite(e.mapUrlUpdatedAt))
+    return e.mapUrlUpdatedAt;
+  return e.mapUrl?(e.updatedAt||0):0;
+}
+/* local records {id,keys,name,place,done,at,memo,memoAt,mapUrl,
+   mapUrlAt} -> sync entries */
 function megaSyncEntriesFromRecords(records){
   return (records||[]).filter(function(rec){
     return rec&&rec.keys&&rec.keys.length;
   }).map(function(rec){
+    var doneTs=rec.at||0, memoTs=rec.memoAt||0, mapTs=rec.mapUrlAt||0;
     return {id:rec.id||rec.keys[0],keys:rec.keys.slice(),
       name:rec.name||"",place:rec.place||"",
-      done:rec.done!==false,updatedAt:rec.at||0};
+      done:rec.done!==false,
+      updatedAt:Math.max(doneTs,memoTs,mapTs),
+      doneUpdatedAt:doneTs,
+      memo:rec.memo||"",memoUpdatedAt:memoTs,
+      mapUrl:rec.mapUrl||"",mapUrlUpdatedAt:mapTs};
   });
 }
 /* Union merge: entries whose alias keys intersect are the same cut;
@@ -6632,26 +6904,45 @@ function megaSyncMergeEntries(localEntries,remoteEntries,
     groups[r].push(e);
   });
   var merged=Object.keys(groups).map(function(r){
-    var list=groups[r], keys=[], winner=null;
+    var list=groups[r], keys=[], winner=null,
+        memoWinner=null, mapWinner=null;
     list.forEach(function(e){
       e.keys.forEach(function(k){
         if(keys.indexOf(k)<0) keys.push(k);
       });
-      if(!winner||(e.updatedAt||0)>(winner.updatedAt||0)||
-          ((e.updatedAt||0)===(winner.updatedAt||0)&&
+      if(!winner||megaSyncDoneTs(e)>megaSyncDoneTs(winner)||
+          (megaSyncDoneTs(e)===megaSyncDoneTs(winner)&&
            e.done!==false&&winner.done===false))
         winner=e;
+      /* memo / mapUrl: latest field edit wins; a tie keeps the
+         non-empty value (a cleared memo carries a newer
+         timestamp, so clearing still sticks) */
+      if(!memoWinner||megaSyncMemoTs(e)>megaSyncMemoTs(memoWinner)||
+          (megaSyncMemoTs(e)===megaSyncMemoTs(memoWinner)&&
+           e.memo&&!memoWinner.memo))
+        memoWinner=e;
+      if(!mapWinner||megaSyncMapTs(e)>megaSyncMapTs(mapWinner)||
+          (megaSyncMapTs(e)===megaSyncMapTs(mapWinner)&&
+           e.mapUrl&&!mapWinner.mapUrl))
+        mapWinner=e;
     });
     var name=winner.name||"", place=winner.place||"";
     list.forEach(function(e){
       if(!name&&e.name) name=e.name;
       if(!place&&e.place) place=e.place;
     });
+    var doneTs=megaSyncDoneTs(winner),
+        memoTs=megaSyncMemoTs(memoWinner),
+        mapTs=megaSyncMapTs(mapWinner);
     var entry={id:megaSyncEntryId(keys,winner.id),keys:keys,
       name:name,place:place,done:winner.done!==false,
-      updatedAt:winner.updatedAt||0};
-    if(entry.done&&clearedAt&&entry.updatedAt<=clearedAt){
-      entry.done=false; entry.updatedAt=clearedAt;
+      doneUpdatedAt:doneTs,
+      memo:memoWinner.memo||"",memoUpdatedAt:memoTs,
+      mapUrl:mapWinner.mapUrl||"",mapUrlUpdatedAt:mapTs,
+      updatedAt:Math.max(doneTs,memoTs,mapTs)};
+    if(entry.done&&clearedAt&&doneTs<=clearedAt){
+      entry.done=false; entry.doneUpdatedAt=clearedAt;
+      entry.updatedAt=Math.max(clearedAt,memoTs,mapTs);
     }
     return entry;
   });
@@ -6666,9 +6957,14 @@ function megaSyncBuildPayload(entries,clearedAt,now){
   return {app:"seichi-camera",version:1,updatedAt:now||Date.now(),
     clearedAt:clearedAt||0,
     entries:(entries||[]).map(function(e){
+      var doneTs=megaSyncDoneTs(e), memoTs=megaSyncMemoTs(e),
+          mapTs=megaSyncMapTs(e);
       return {id:e.id,keys:e.keys.slice(),name:e.name||"",
         place:e.place||"",done:e.done!==false,
-        updatedAt:e.updatedAt||0};
+        updatedAt:Math.max(doneTs,memoTs,mapTs),
+        doneUpdatedAt:doneTs,
+        memo:e.memo||"",memoUpdatedAt:memoTs,
+        mapUrl:e.mapUrl||"",mapUrlUpdatedAt:mapTs};
     })};
 }
 function megaSyncParsePayload(text){
@@ -6683,12 +6979,23 @@ function megaSyncParsePayload(text){
       return typeof k==="string"&&k.length>0&&k.length<500;
     }).slice(0,20);
     if(!keys.length) return null;
+    function ts(v){
+      return (typeof v==="number"&&isFinite(v)&&v>0)?v:0;
+    }
+    var mapNorm=normalizeGoogleMapsUrl(
+      typeof e.mapUrl==="string"?e.mapUrl.slice(0,2000):"");
     return {id:typeof e.id==="string"?e.id:keys[0],keys:keys,
       name:typeof e.name==="string"?e.name.slice(0,300):"",
       place:typeof e.place==="string"?e.place.slice(0,300):"",
       done:e.done!==false,
-      updatedAt:(typeof e.updatedAt==="number"&&isFinite(e.updatedAt))
-        ?e.updatedAt:0};
+      updatedAt:ts(e.updatedAt),
+      doneUpdatedAt:ts(e.doneUpdatedAt)||ts(e.updatedAt),
+      memo:typeof e.memo==="string"?e.memo.slice(0,5000):"",
+      memoUpdatedAt:ts(e.memoUpdatedAt),
+      /* a non-Google-Maps URL in a status file is dropped, never
+         opened; its timestamp stays so the drop itself merges */
+      mapUrl:mapNorm.ok?mapNorm.url:"",
+      mapUrlUpdatedAt:ts(e.mapUrlUpdatedAt)};
   }).filter(function(e){ return !!e; });
   return {entries:entries,
     clearedAt:(typeof data.clearedAt==="number"&&
@@ -7071,7 +7378,9 @@ function megaSyncApplyMerged(entries,clearedAt){
   var newMap={};
   final.entries.forEach(function(e){
     var rec={id:e.id,keys:e.keys.slice(),name:e.name,place:e.place,
-      done:e.done,at:e.updatedAt};
+      done:e.done,at:megaSyncDoneTs(e),
+      memo:e.memo||"",memoAt:megaSyncMemoTs(e),
+      mapUrl:e.mapUrl||"",mapUrlAt:megaSyncMapTs(e)};
     e.keys.forEach(function(k){
       newMap[k]=rec; doneStateLocal[k]=e.done;
     });
@@ -7085,7 +7394,9 @@ function megaSyncApplyMerged(entries,clearedAt){
     store.clear();
     final.entries.forEach(function(e){
       var rec={id:e.id,keys:e.keys.slice(),name:e.name,
-        place:e.place,done:e.done,at:e.updatedAt};
+        place:e.place,done:e.done,at:megaSyncDoneTs(e),
+        memo:e.memo||"",memoAt:megaSyncMemoTs(e),
+        mapUrl:e.mapUrl||"",mapUrlAt:megaSyncMapTs(e)};
       e.keys.forEach(function(k){ store.put(rec,k); });
     });
   }).catch(doneStateWriteFailed);
